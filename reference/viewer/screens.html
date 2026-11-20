@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scentra screens</title>
+<style>
+  :root { --bg:#f5f5f3; --panel:#fff; --line:#e4e3df; --ink:#14171c; --ink2:#5b5e66; --ink3:#8a8d94; --blue:#2a78d6; --blue-ink:#1c5cab; --orange:#eb6834; --good:#0f7a3d; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { width:1440px; background:var(--bg); font-family:Inter,"Open Sans",Arial,sans-serif; color:var(--ink); overflow:hidden; -webkit-font-smoothing:antialiased; font-size:15px; }
+  header { height:58px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; align-items:center; padding:0 22px; gap:16px; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:18px; }
+  .mark { width:26px; height:26px; border-radius:7px; background:var(--blue); position:relative; }
+  .mark::before,.mark::after { content:""; position:absolute; border-radius:50%; background:#fff; width:6px; height:6px; }
+  .mark::before { left:6px; top:13px; } .mark::after { left:14px; top:7px; opacity:.75; }
+  .sub { font-weight:500; color:var(--ink3); font-size:15px; }
+  .divider { width:1px; height:24px; background:var(--line); }
+  .date { font-size:15px; font-weight:600; }
+  .pill { font-size:12.5px; font-weight:600; color:#8a4b00; background:#fff1dc; border-radius:999px; padding:4px 10px; }
+  .spacer { flex:1; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; font-size:14px; font-weight:600; }
+  .seg span { padding:7px 14px; color:var(--ink2); } .seg span.on { background:var(--ink); color:#fff; }
+  main { padding:16px; display:grid; gap:16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; position:relative; min-height:0; overflow:hidden; }
+  canvas { min-height:0; }
+  .ttl { font-size:16px; font-weight:700; } .st { font-size:13.5px; color:var(--ink2); margin-top:3px; }
+  .row { display:flex; justify-content:space-between; align-items:flex-start; }
+  .big { font-size:30px; font-weight:700; letter-spacing:-.02em; } .big small { font-size:15px; color:var(--ink2); font-weight:600; margin-left:2px; }
+  .muted { color:var(--ink2); font-size:13px; }
+  .delta { display:inline-block; font-size:13px; font-weight:700; color:var(--good); background:#e3f4ea; border-radius:6px; padding:3px 8px; }
+  canvas { display:block; }
+  .legend { display:flex; gap:18px; align-items:center; font-size:13px; color:var(--ink2); }
+  .sw { display:inline-block; vertical-align:middle; margin-right:6px; }
+  .ramp { display:inline-flex; } .ramp i { width:18px; height:10px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; font-size:12px; color:var(--ink3); font-weight:600; text-transform:uppercase; letter-spacing:.04em; padding:0 0 8px; }
+  td { padding:9px 0; border-top:1px solid #efeeea; vertical-align:middle; }
+  .num { width:26px; height:26px; border-radius:50%; background:var(--ink); color:#fff; font-weight:700; font-size:13px; display:inline-flex; align-items:center; justify-content:center; }
+  .chip { font-size:12px; font-weight:700; border-radius:6px; padding:3px 8px; }
+  .chip.ready { background:#e3effc; color:var(--blue-ink); } .chip.done { background:#e3f4ea; color:var(--good); }
+  .tau { font-variant-numeric:tabular-nums; color:var(--ink2); font-size:12.5px; }
+  .loc { font-variant-numeric:tabular-nums; color:var(--ink2); font-size:13px; white-space:nowrap; }
+  .btn { display:inline-block; font-size:14px; font-weight:700; border-radius:8px; padding:9px 16px; }
+  .btn.pri { background:var(--ink); color:#fff; } .btn.sec { border:1px solid var(--line); color:var(--ink); }
+  .check { font-size:13.5px; color:var(--ink); margin:7px 0; } .check b { color:var(--good); margin-right:8px; }
+  .kv { display:grid; grid-template-columns:1fr auto; gap:12px 12px; font-size:14px; align-items:center; }
+  .track { height:4px; background:#ecebe7; border-radius:2px; position:relative; margin-top:10px; }
+  .track b { position:absolute; left:0; top:0; height:4px; background:var(--ink); border-radius:2px; }
+  .track b::after { content:""; position:absolute; right:-7px; top:-5px; width:14px; height:14px; border-radius:50%; background:#fff; border:2px solid var(--ink); }
+  .ctl { margin-bottom:20px; } .ctl .lbl { display:flex; justify-content:space-between; font-size:14px; } .ctl .lbl strong { font-variant-numeric:tabular-nums; }
+  .ctl .hint { font-size:12px; color:var(--ink3); margin-top:8px; }
+  .reco { background:#eef4fc; border:1px solid #cfe0f6; }
+  tr.hl td { background:#eef4fc; font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="mark"></div>Scentra <span class="sub">Warehouse twin</span></div>
+  <div class="divider"></div>
+  <div class="date" id="date"></div>
+  <div class="pill">Peak season</div>
+  <div class="spacer"></div>
+  <div class="seg" id="tabs"><span>3D</span><span>Top-down</span><span>Move plan</span><span>What-if</span></div>
+</header>
+<main id="main"></main>
+<script>
+const QS = new URLSearchParams(location.search), SCREEN = QS.get("s") || "route", HH = +(QS.get("h") || 800);
+document.body.style.height = HH + "px"; document.getElementById("main").style.height = (HH - 58) + "px";
+const COLORS = ["#e3e7ee", "#cde2fb", "#9ec5f4", "#5598e7", "#256abf", "#0d366b"], BINS = [2, 10, 37, 98, 200], EMPTY = "#f1f0ed";
+const colorFor = t => { if (t < 0) return EMPTY; let i = 0; while (i < BINS.length && t >= BINS[i]) i++; return COLORS[i]; };
+const ramp = `<span class="ramp">${COLORS.map(c => `<i style="background:${c}"></i>`).join("")}</span>`;
+
+function drawFloor(cv, D, layout, opts = {}) {
+  const ctx = cv.getContext("2d"), dpr = 2, W = cv.clientWidth, H = cv.clientHeight;
+  cv.style.width = W + "px"; cv.style.height = H + "px"; cv.style.flex = "none"; cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
+  const x0 = -3, x1 = (D.aisles - 1) * D.pitch + 3, y0 = -5, y1 = D.L + 2.5;
+  const s = Math.min(W / (x1 - x0), H / (y1 - y0));
+  const ox = (W - (x1 - x0) * s) / 2, oy = (H - (y1 - y0) * s) / 2;
+  const X = x => ox + (x - x0) * s, Y = y => H - oy - (y - y0) * s;
+  ctx.fillStyle = "#f6f6f4"; ctx.fillRect(X(-2.5), Y(D.L + 2), (x1 - x0 - 1) * s, (D.L + 6.5) * s);
+  for (let a = 0; a < D.aisles; a++) for (let side = 0; side < 2; side++) for (let b = 0; b < D.bays; b++) {
+    let mx = -1; for (let l = 0; l < 4; l++) mx = Math.max(mx, layout.cells[(a * D.bays + b) * 8 + side * 4 + l]);
+    const cx = a * D.pitch + (side ? 1.2 : -1.2);
+    ctx.fillStyle = opts.fade ? fadeColor(colorFor(mx)) : colorFor(mx);
+    ctx.fillRect(X(cx - 0.6), Y((b + 1) * D.bay_w) + 0.6, 1.2 * s, D.bay_w * s - 1.2);
+  }
+  ctx.fillStyle = "#9aa3ad"; ctx.fillRect(X(D.xd - 7), Y(-2.2), 14 * s, 2.6 * s);
+  ctx.fillStyle = "#fff"; ctx.font = "700 11px Inter, Arial"; ctx.textAlign = "center"; ctx.fillText("DISPATCH", X(D.xd), Y(-3.4) + 4);
+  return { ctx, X, Y, s };
+}
+function fadeColor(hex) { const n = parseInt(hex.slice(1), 16); const r = n >> 16, g = (n >> 8) & 255, b = n & 255; const f = v => Math.round(v + (255 - v) * 0.55); return `rgb(${f(r)},${f(g)},${f(b)})`; }
+function header(dateTxt, tab) {
+  document.getElementById("date").textContent = dateTxt;
+  [...document.querySelectorAll("#tabs span")][tab].classList.add("on");
+}
+
+async function route() {
+  const D = await (await fetch("screens.json")).json(), o = D.order;
+  header("Wed 16 Nov 2011", 1);
+  const m = document.getElementById("main"); m.style.gridTemplateRows = "minmax(0, 1fr) 64px"; m.style.gridTemplateColumns = "1fr 1fr";
+  const panel = (id, title, sub, dist, aisles, delta) => `<div class="card" style="display:flex;flex-direction:column">
+    <div class="row"><div><div class="ttl">${title}</div><div class="st">${sub}</div></div>
+    <div style="text-align:right"><div class="big">${dist}<small> m</small></div><div class="muted">${aisles} aisles entered</div>${delta ? `<div class="delta" style="margin-top:6px">${delta}</div>` : ""}</div></div>
+    <canvas id="${id}" style="flex:1;width:100%;margin-top:6px"></canvas></div>`;
+  const pct = Math.round(100 * (1 - o.d_trail / o.d_static));
+  m.innerHTML = panel("c1", "Static ABC layout", `Order ${o.id} · ${o.lines} lines`, o.d_static, o.aisles_static, "") +
+    panel("c2", "Scentra", `Same order, same routing rule (S-shape)`, o.d_trail, o.aisles_trail, `−${pct}% walking`) +
+    `<div class="card" style="grid-column:1 / span 2;display:flex;align-items:center;gap:28px;padding:0 20px">
+      <div class="legend"><span><svg class="sw" width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#eb6834" stroke-width="3"/></svg>Picker route</span>
+      <span><svg class="sw" width="12" height="12"><circle cx="6" cy="6" r="5" fill="#14171c" stroke="#fff" stroke-width="1.5"/></svg>Pick location</span>
+      <span>${ramp}<span style="margin-left:8px">Trail strength: cold → hot</span></span></div>
+      <div class="spacer" style="flex:1"></div>
+      <div class="muted">All ${o.day_orders} orders that day: <strong style="color:#14171c">−${Math.round(o.day_avg)}% walking on average</strong></div></div>`;
+  for (const [id, L] of [["c1", D.static], ["c2", D.trail]]) {
+    const { ctx, X, Y } = drawFloor(document.getElementById(id), D, L);
+    ctx.strokeStyle = "#eb6834"; ctx.lineWidth = 2.5; ctx.lineJoin = "round"; ctx.beginPath();
+    L.path.forEach(([x, y], i) => i ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))); ctx.stroke();
+    for (const p of L.picks) { ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 4.5, 0, 7); ctx.fillStyle = "#14171c"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "#fff"; ctx.stroke(); }
+  }
+}
+
+async function plan() {
+  const D = await (await fetch("screens.json")).json();
+  header("Tue 15 Nov 2011 · night shift", 2);
+  const m = document.getElementById("main"); m.style.gridTemplateColumns = "1fr 520px";
+  const moves = D.swaps.reduce((a, s) => a + s.moves, 0);
+  const rows = D.swaps.map((s, i) => `<tr><td style="width:40px"><span class="num">${i + 1}</span></td>
+    <td><div style="font-weight:700">${s.hot}</div><div class="tau">trail ${s.hot_tau}</div></td>
+    <td class="loc">${s.frm.slice(0, 7)} → <strong style="color:#14171c">${s.to.slice(0, 7)}</strong></td>
+    <td><div>${s.cold}</div><div class="tau">trail ${s.cold_tau} · takes old slot</div></td>
+    <td style="text-align:center">${s.moves}</td>
+    <td style="text-align:right"><span class="chip ${i < 2 ? "done" : "ready"}">${i < 2 ? "Scanned" : "Ready"}</span></td></tr>`).join("");
+  m.innerHTML = `<div class="card" style="display:flex;flex-direction:column">
+     <div class="row"><div><div class="ttl">Tonight's move plan</div><div class="st">Generated 22:00 from today's picks · approve before the night shift starts</div></div>
+     <div style="display:flex;gap:10px"><span class="btn sec">Print sheet</span><span class="btn pri">Approve plan</span></div></div>
+     <div style="display:flex;gap:36px;margin:18px 0 12px">
+       <div><div class="big">${moves}<small> moves</small></div><div class="muted">${D.swaps.length} swaps · budget K = 10</div></div>
+       <div><div class="big">${moves * 5}<small> min</small></div><div class="muted">at 5 min per move</div></div>
+       <div><div class="big">2<small> of ${D.swaps.length}</small></div><div class="muted">swaps scanned so far</div></div></div>
+     <table><tr><th></th><th>Moving closer to dispatch</th><th>From → To</th><th>Swaps with</th><th style="text-align:center">Moves</th><th style="text-align:right">Status</th></tr>${rows}</table>
+     <div style="margin-top:auto;padding-top:14px;border-top:1px solid #efeeea">
+       <div class="check"><b>✓</b>Within tonight's budget: ${moves} of 10 moves</div>
+       <div class="check"><b>✓</b>Every swap clears the threshold: moving trail &gt; 1.5 × partner's trail</div>
+       <div class="check"><b>✓</b>No product moves twice tonight</div></div></div>
+   <div class="card" style="display:flex;flex-direction:column">
+     <div class="ttl">Where the moves happen</div><div class="st">Numbered arrows: product moves toward dispatch; its partner takes the old slot</div>
+     <canvas id="c3" style="flex:1;width:100%;margin-top:8px"></canvas>
+     <div class="legend" style="margin-top:8px">${ramp}<span>Trail strength: cold → hot</span></div></div>`;
+  const { ctx, X, Y } = drawFloor(document.getElementById("c3"), D, D.trail, { fade: true });
+  D.swaps.forEach((s, i) => {
+    const fx = X(s.fx), fy = Y(s.fy), tx = X(s.tx), ty = Y(s.ty);
+    ctx.strokeStyle = "#14171c"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(tx, ty); ctx.stroke();
+    const ang = Math.atan2(ty - fy, tx - fx); ctx.beginPath(); ctx.moveTo(tx, ty);
+    ctx.lineTo(tx - 10 * Math.cos(ang - 0.4), ty - 10 * Math.sin(ang - 0.4)); ctx.lineTo(tx - 10 * Math.cos(ang + 0.4), ty - 10 * Math.sin(ang + 0.4)); ctx.closePath(); ctx.fillStyle = "#14171c"; ctx.fill();
+    ctx.beginPath(); ctx.arc(fx, fy, 10, 0, 7); ctx.fillStyle = "#14171c"; ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = "700 11px Inter, Arial"; ctx.textAlign = "center"; ctx.fillText(String(i + 1), fx, fy + 4);
+  });
+}
+
+async function tuner() {
+  const T = await (await fetch("tuner.json")).json();
+  header("Settings · tuned on 12 months of orders", 3); document.querySelector(".pill").remove();
+  const m = document.getElementById("main"); m.style.gridTemplateColumns = "300px 1fr 400px";
+  const R = T.rows, rec = R.find(r => r.K === 10), best5 = R.reduce((a, b) => b.net[5] > a.net[5] ? b : a);
+  const ctl = (l, v, w, h) => `<div class="ctl"><div class="lbl"><span>${l}</span><strong>${v}</strong></div><div class="track"><b style="width:${w}%"></b></div>${h ? `<div class="hint">${h}</div>` : ""}</div>`;
+  m.innerHTML = `<div class="card"><div class="ttl" style="margin-bottom:18px">Site settings</div>
+      ${ctl("Minutes per move", "5", 25, "Time to move one product's pick face")}
+      ${ctl("Order lines per day", "≈1,700", 30, "From the last 12 months of orders")}
+      ${ctl("Fade rate (ρ)", "0.02", 20, "Half-life ≈ 34 picking days")}
+      ${ctl("Threshold (θ)", "0.5", 50, "Swap only if trail is 1.5× stronger")}
+      <div style="margin-top:26px"><span class="btn pri" style="display:block;text-align:center">Re-run on last 12 months</span></div></div>
+    <div class="card" style="display:flex;flex-direction:column"><div class="ttl">Net labour saved vs moves per night</div>
+      <div class="st">Walking hours saved minus moving time, per year, compared with a static layout</div>
+      <svg id="chart" style="flex:1;width:100%;margin-top:10px"></svg>
+      <div class="legend" style="margin-top:6px">
+        <span><svg class="sw" width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#2a78d6" stroke-width="3"/></svg>5 min per move (this site)</span>
+        <span><svg class="sw" width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#9b9a95" stroke-width="2" stroke-dasharray="5 4"/></svg>2 min per move</span>
+        <span><svg class="sw" width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#9b9a95" stroke-width="2"/></svg>10 min per move</span></div></div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card reco"><div class="muted" style="font-weight:600">Recommended</div>
+        <div class="big" style="margin-top:4px">K = 10<small> moves per night</small></div>
+        <div style="font-size:14px;margin-top:10px;line-height:1.5">Net <strong>+${rec.net[5]} h</strong> per year and <strong>−${rec.red}%</strong> walking. K = ${best5.K} nets +${best5.net[5]} h, within 1%, but saves less walking (−${best5.red}%), so the tie goes to K = 10 for extra peak capacity.</div></div>
+      <div class="card" style="flex:1"><table><tr><th>K</th><th>Walk / order</th><th>Moves / yr</th><th style="text-align:right">Net h (5 min)</th></tr>
+        ${R.map(r => `<tr class="${r.K === 10 ? "hl" : ""}"><td>${r.K}</td><td>${r.m.toFixed(0)} m</td><td>${r.moves.toLocaleString("en")}</td><td style="text-align:right;color:${r.net[5] < 0 ? "#b42318" : "inherit"}">${r.net[5] > 0 ? "+" : ""}${r.net[5]}</td></tr>`).join("")}
+        <tr><td colspan="4" class="muted" style="padding-top:12px">Quarterly full re-slot: 348 m, 21,065 moves, net −1,423 h</td></tr></table></div></div>`;
+  const svg = document.getElementById("chart"), W = svg.clientWidth, H = svg.clientHeight, P = { l: 56, r: 40, t: 14, b: 40 };
+  const xs = R.map((_, i) => P.l + i * (W - P.l - P.r) / (R.length - 1)), ymin = -1400, ymax = 500;
+  const Yv = v => P.t + (ymax - v) / (ymax - ymin) * (H - P.t - P.b);
+  let g = "";
+  for (let v = -1200; v <= 400; v += 400) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Yv(v)}" y2="${Yv(v)}" stroke="${v === 0 ? "#8a8d94" : "#ecebe7"}" stroke-width="${v === 0 ? 1.4 : 1}"/><text x="${P.l - 10}" y="${Yv(v) + 4}" text-anchor="end" font-size="12" fill="#8a8d94">${v > 0 ? "+" : ""}${v}</text>`;
+  R.forEach((r, i) => g += `<text x="${xs[i]}" y="${H - P.b + 22}" text-anchor="middle" font-size="12.5" fill="#5b5e66">K = ${r.K}</text>`);
+  const line = (key, col, w, dash) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ""} points="${R.map((r, i) => `${xs[i]},${Yv(r.net[key])}`).join(" ")}"/>`;
+  g += line(2, "#9b9a95", 2, "5 4") + line(10, "#9b9a95", 2) + line(5, "#2a78d6", 3);
+  R.forEach((r, i) => g += `<circle cx="${xs[i]}" cy="${Yv(r.net[5])}" r="${r.K === 10 ? 7 : 4.5}" fill="${r.K === 10 ? "#2a78d6" : "#fff"}" stroke="#2a78d6" stroke-width="2.5"/>`);
+  const ri = R.findIndex(r => r.K === 10);
+  g += `<text x="${xs[ri] + 12}" y="${Yv(rec.net[5]) - 12}" font-size="13" font-weight="700" fill="#14171c">+${rec.net[5]} h</text>`;
+  g += `<text x="${P.l + 8}" y="${Yv(0) - 8}" font-size="12" fill="#8a8d94">break-even</text>`;
+  svg.innerHTML = g;
+}
+({ route, plan, tuner })[SCREEN]().then(() => document.body.dataset.ready = "1");
+</script>
+</body>
+</html>

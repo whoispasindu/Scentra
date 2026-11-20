@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scentra"
+version = "0.1.0"
+description = "Pheromone-guided, self-healing slotting for an urban warehouse"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "pandas",
+    "openpyxl",
+    "pyarrow",
+    "typer",
+    "fastapi",
+    "uvicorn",
+    "scipy",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "httpx"]
+
+[project.scripts]
+scentra = "scentra.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["scentra*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["reference"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ERA"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["golden: needs the cleaned dataset and runs the full simulation"]
