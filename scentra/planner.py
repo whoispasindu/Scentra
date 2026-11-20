@@ -1,0 +1,74 @@
+from dataclasses import dataclass
+
+import numpy as np
+
+from scentra import config
+from scentra.layout import SLOT_COST, SLOT_ORDER, occupancy
+
+
+@dataclass(frozen=True)
+class Move:
+    """One tonight's swap: sku takes target_slot, the partner (if any) takes the old slot."""
+
+    sku: int
+    from_slot: int
+    to_slot: int
+    partner: int
+    cost: int
+
+
+def propose_targets(
+    slot_of: np.ndarray, trail: np.ndarray, occupant: np.ndarray, theta: float
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Rank candidate moves by benefit; returns candidates, targets, slot values and order."""
+    slot_value = np.where(occupant >= 0, trail[np.maximum(occupant, 0)], 0.0)
+    running_minimum = np.minimum.accumulate(slot_value[SLOT_ORDER])
+    candidates = np.nonzero((slot_of >= 0) & (trail > config.TRAIL_FLOOR))[0]
+    threshold = trail[candidates] / (1 + theta)
+    position = np.searchsorted(-running_minimum, -threshold, side="right")
+    reachable = position < config.N_SLOTS
+    candidates, position = candidates[reachable], position[reachable]
+    targets = SLOT_ORDER[position]
+    gain = SLOT_COST[slot_of[candidates]] - SLOT_COST[targets]
+    worthwhile = gain > config.MIN_GAIN_DISTANCE
+    candidates, targets, gain = candidates[worthwhile], targets[worthwhile], gain[worthwhile]
+    benefit = (trail[candidates] - slot_value[targets]) * gain
+    return candidates, targets, slot_value, np.argsort(-benefit)
+
+
+def heal(slot_of: np.ndarray, trail: np.ndarray, budget: int, theta: float) -> list[Move]:
+    """Run one nightly planning pass, mutating slot_of and returning the moves made."""
+    occupant = occupancy(slot_of)
+    candidates, targets, _, order = propose_targets(slot_of, trail, occupant, theta)
+    used_slots: set[int] = set()
+    used_skus: set[int] = set()
+    moves: list[Move] = []
+    spent = 0
+    for index in order:
+        if spent >= budget:
+            break
+        sku, target = int(candidates[index]), int(targets[index])
+        current = int(slot_of[sku])
+        if target in used_slots or current in used_slots or sku in used_skus:
+            continue
+        resident = int(occupant[target])
+        if resident >= 0 and resident in used_skus:
+            continue
+        if resident >= 0 and trail[sku] <= (1 + theta) * trail[resident]:
+            continue
+        cost = 1 if resident < 0 else 2
+        if spent + cost > budget:
+            continue
+        slot_of[sku] = target
+        occupant[target] = sku
+        if resident >= 0:
+            slot_of[resident] = current
+            occupant[current] = resident
+            used_skus.add(resident)
+        else:
+            occupant[current] = -1
+        used_slots.update((target, current))
+        used_skus.add(sku)
+        moves.append(Move(sku, current, target, resident, cost))
+        spent += cost
+    return moves
