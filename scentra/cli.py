@@ -1,6 +1,7 @@
 import typer
 
-from scentra import data
+from scentra import benchmark as bench
+from scentra import data, twin
 
 app = typer.Typer(
     help="Scentra: pheromone-guided slotting for an urban warehouse", no_args_is_help=True
@@ -22,6 +23,19 @@ def data_fetch(force: bool = typer.Option(False, help="Download again even if ca
     lines = data.build_processed(workbook)
     typer.echo(f"cached: {data.processed_path()}")
     print_counts(data.summarise(lines))
+
+
+@app.command("benchmark")
+def benchmark_command(
+    seeds: str = typer.Option("1-5", help="Seeds such as 1-5 or 1,3"),
+    minutes_per_move: float = typer.Option(5.0, help="Minutes per carton move (assumption)"),
+) -> None:
+    """Run every policy on the test year and print the benchmark table."""
+    workload = twin.build_workload(data.load_processed())
+    runs = bench.run_benchmark(workload, bench.parse_seeds(seeds), typer.echo)
+    rows = bench.summarise_benchmark(runs, minutes_per_move)
+    typer.echo(bench.format_table(rows))
+    typer.echo(f"written: {bench.write_benchmark(runs, rows)}")
 
 
 @data_app.command("clean")

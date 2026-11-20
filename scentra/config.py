@@ -55,3 +55,6 @@ class PlannerParams:
     rho: float = 0.02
     theta: float = 0.5
     budget: int = 10
+
+
+DEFAULT_PARAMS = PlannerParams()
