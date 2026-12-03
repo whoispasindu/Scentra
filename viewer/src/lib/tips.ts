@@ -22,7 +22,7 @@ export const TIPS: Record<PageId, Tip[]> = {
     {
       target: "hero-run",
       title: "Start here",
-      text: "Runs Scentra on a year of real sample orders. It takes about a minute.",
+      text: "Opens the Run page. Nothing runs until you press Run there.",
     },
     {
       target: "nav",

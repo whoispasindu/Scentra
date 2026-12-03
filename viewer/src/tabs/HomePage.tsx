@@ -11,7 +11,6 @@ import {
 import TrailDemo, { type Phase } from "../components/TrailDemo";
 import { loadScenarios, type Index, type Scenarios } from "../data";
 import { int, monthName, shortDate } from "../lib/format";
-import { requestSampleRun } from "../lib/intent";
 import { useInView } from "../lib/motion";
 import { TOUR } from "../lib/tour";
 import { href, type TabId } from "../route";
@@ -286,18 +285,8 @@ export default function HomePage({ index, go }: { index: Index; go: (tab: TabId)
             moves each night, so pickers walk less.
           </p>
           <div className="hero-actions">
-            <a
-              className="btn btn-primary btn-large btn-glow"
-              data-tip="hero-run"
-              {...link("run")}
-              onClick={(event) => {
-                event.preventDefault();
-                requestSampleRun();
-                go("run");
-                window.scrollTo({ top: 0 });
-              }}
-            >
-              ▶ Run the demo
+            <a className="btn btn-primary btn-large btn-glow" data-tip="hero-run" {...link("run")}>
+              Get started →
             </a>
             <a className="btn btn-large" {...link("3d")}>
               See it in 3D

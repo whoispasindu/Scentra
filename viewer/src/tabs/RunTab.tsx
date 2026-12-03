@@ -10,7 +10,6 @@ import { analyse, fromRectangle, type FloorPlanSpec, type RectangleSpec } from "
 import { slotCount } from "../lib/layout";
 import { href } from "../route";
 import { NEXT_STEPS } from "../lib/tour";
-import { takeSampleRun } from "../lib/intent";
 import { AnimatedNumber, More } from "../components/Motion";
 
 const FIELDS: { key: keyof Mapping; label: string; required: boolean }[] = [
@@ -626,13 +625,6 @@ export default function RunTab({ index }: { index: Index }) {
     }
   }
 
-  const autostart = useRef(takeSampleRun());
-  useEffect(() => {
-    if (!autostart.current) return;
-    autostart.current = false;
-    void runSample();
-  });
-
   const progressPct = useMemo(() => {
     if (!progress) return 0;
     const order = ["static", "quarterly", "scentra"].indexOf(progress.policy);
@@ -683,7 +675,7 @@ export default function RunTab({ index }: { index: Index }) {
           <div className="quickstart-actions">
             <button
               type="button"
-              className="btn btn-primary btn-large"
+              className={`btn btn-primary btn-large${busy ? "" : " btn-glow"}`}
               disabled={busy}
               onClick={runSample}
             >
