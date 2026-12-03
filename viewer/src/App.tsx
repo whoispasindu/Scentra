@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Brand from "./components/Brand";
 import Nav from "./components/Nav";
+import Tips from "./components/Tips";
+import { showTips } from "./lib/tips";
 import Timeline from "./components/Timeline";
 import TourBar from "./components/TourBar";
 import { loadIndex, type Index } from "./data";
@@ -77,8 +79,18 @@ export default function App() {
             </>
           )}
           {route.tab === "run" && <span className="chip chip-good">Stays in your browser</span>}
+          <button
+            type="button"
+            className="tips-btn"
+            onClick={showTips}
+            aria-label="Show tips for this page"
+          >
+            <span aria-hidden="true">?</span>
+            <span className="tips-label">Tips</span>
+          </button>
         </div>
       </header>
+      {index && <Tips page={route.tab} />}
       {error && (
         <main className="main">
           <div className="error">Could not load the precomputed results: {error}</div>

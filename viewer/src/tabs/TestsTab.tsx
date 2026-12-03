@@ -287,6 +287,7 @@ export default function TestsTab() {
         className="card"
         style={{ display: "flex", flexWrap: "wrap", gap: "18px 32px", alignItems: "flex-end" }}
         aria-label="Summary"
+        data-tip="tests-summary"
       >
         <div style={{ flex: "1 1 420px", minWidth: 0 }}>
           <h1 style={{ margin: 0, fontSize: 22 }}>How Scentra holds up</h1>
@@ -323,7 +324,7 @@ export default function TestsTab() {
           </div>
         </div>
       </section>
-      <section className="card rerun-panel" aria-labelledby="rerun-title">
+      <section className="card rerun-panel" aria-labelledby="rerun-title" data-tip="tests-rerun">
         <div style={{ flex: "1 1 420px", minWidth: 0 }}>
           <h2 id="rerun-title" style={{ fontSize: 16 }}>
             Don't take our word for it: re-run the tests
@@ -376,8 +377,12 @@ export default function TestsTab() {
           The brief's two scenarios
         </h2>
         <div className="row" style={{ alignItems: "stretch" }}>
-          {featured.map((s) => (
-            <div key={s.id} style={{ flex: "1 1 520px", minWidth: 0, display: "flex" }}>
+          {featured.map((s, i) => (
+            <div
+              key={s.id}
+              data-tip={i === 0 ? "tests-card" : undefined}
+              style={{ flex: "1 1 520px", minWidth: 0, display: "flex" }}
+            >
               <Card s={s} large {...cardProps(s)} />
             </div>
           ))}

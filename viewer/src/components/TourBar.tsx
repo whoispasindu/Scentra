@@ -9,6 +9,7 @@ interface Props {
 function Link({ tab, go, primary, children }: Props & { primary?: boolean; children: string }) {
   return (
     <a
+      data-tip={primary ? "tour-next" : undefined}
       className={`btn${primary ? " btn-primary" : ""}`}
       href={href({ tab, day: null })}
       onClick={(event) => {

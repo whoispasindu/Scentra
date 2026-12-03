@@ -61,6 +61,7 @@ function Step({
   return (
     <section
       className="card"
+      data-tip={`run-step-${n}`}
       style={{ display: "flex", flexDirection: "column", gap: 14 }}
       aria-labelledby={`step${n}`}
     >
@@ -644,7 +645,11 @@ export default function RunTab({ index }: { index: Index }) {
   return (
     <main className="main">
       {!file && (
-        <section className="card quickstart" aria-labelledby="quickstart-title">
+        <section
+          className="card quickstart"
+          aria-labelledby="quickstart-title"
+          data-tip="run-quickstart"
+        >
           <div style={{ flex: "1 1 420px", minWidth: 0 }}>
             <h1 id="quickstart-title">Try Scentra in about a minute</h1>
             <p className="sub">
@@ -977,7 +982,7 @@ export default function RunTab({ index }: { index: Index }) {
             )}
           </Step>
 
-          <details className="card advanced">
+          <details className="card advanced" data-tip="run-settings">
             <summary>
               <span className="badge-num">3</span>
               <span className="advanced-title">Settings</span>
@@ -1161,7 +1166,7 @@ export default function RunTab({ index }: { index: Index }) {
           )}
         </div>
       </div>
-      <div className="actionbar" role="region" aria-label="Run">
+      <div className="actionbar" role="region" aria-label="Run" data-tip="run-action">
         <ol className="actionbar-steps">
           <li data-done="true">
             <strong>Warehouse</strong> {int(slots)} slots

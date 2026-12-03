@@ -73,6 +73,7 @@ export default function TopDownTab({ index, date }: { index: Index; date: string
             className="card"
             style={{ flex: "1 1 520px", minWidth: 0 }}
             aria-label={`${p.title}, top-down route`}
+            data-tip={p.delta === null ? "route-static" : "route-scentra"}
           >
             <div
               style={{

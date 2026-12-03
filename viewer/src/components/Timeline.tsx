@@ -43,7 +43,7 @@ export default function Timeline({ dates, index, onChange }: Props) {
   }, [dates, last]);
 
   return (
-    <footer className="timeline no-print">
+    <footer className="timeline no-print" data-tip="timeline">
       <button
         type="button"
         className="play"

@@ -44,7 +44,7 @@ export default function Nav({
   }, [current]);
 
   return (
-    <nav ref={track} className="nav" aria-label="Pages">
+    <nav ref={track} className="nav" aria-label="Pages" data-tip="nav">
       <span ref={pill} className="nav-pill" aria-hidden="true" />
       {PAGES.map((page) => (
         <a

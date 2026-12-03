@@ -138,7 +138,9 @@ function Panel({
   bins,
   edges,
   month,
+  tip,
 }: {
+  tip: string;
   title: string;
   subtitle: string;
   metric: number;
@@ -158,6 +160,7 @@ function Panel({
   return (
     <section
       ref={panel}
+      data-tip={tip}
       className="card"
       style={{ position: "relative", padding: 0, height: PANEL_HEIGHT, overflow: "hidden" }}
       aria-label={`${title} in 3D`}
@@ -276,7 +279,7 @@ export default function ThreeDTab({ index, date }: { index: Index; date: string 
   const quarterlyMoves = int(index.totals.quarterly.moves);
   return (
     <main className="main">
-      <div className="kpis" aria-label="Today's numbers">
+      <div className="kpis" aria-label="Today's numbers" data-tip="kpis">
         <div className="kpi">
           <div className="label">Walking saved</div>
           <div className="value">
@@ -317,6 +320,7 @@ export default function ThreeDTab({ index, date }: { index: Index; date: string 
       </div>
       <div className="pair">
         <Panel
+          tip="3d-static"
           title="Static ABC layout"
           subtitle="Set once, never moves"
           metric={day.kpi.static_mtd}
@@ -326,6 +330,7 @@ export default function ThreeDTab({ index, date }: { index: Index; date: string 
           month={month}
         />
         <Panel
+          tip="3d-scentra"
           title="Scentra"
           subtitle={`Up to ${p.budget} moves a night`}
           metric={day.kpi.trail_mtd}

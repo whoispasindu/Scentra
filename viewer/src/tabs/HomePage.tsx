@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import Icon, { PAGE_ICONS } from "../components/Icon";
 import { AnimatedNumber, More } from "../components/Motion";
+import {
+  AntTrail,
+  SceneNight,
+  SceneOrders,
+  SceneTrail,
+  SceneTwin,
+  ViewThumb,
+} from "../components/Scenes";
 import TrailDemo, { type Phase } from "../components/TrailDemo";
 import { loadScenarios, type Index, type Scenarios } from "../data";
 import { int, monthName, shortDate } from "../lib/format";
@@ -195,6 +202,53 @@ function Comparison({ index }: { index: Index }) {
   );
 }
 
+const STORY = [
+  {
+    scene: <SceneOrders />,
+    when: "Day",
+    title: "Orders arrive",
+    text: "Pickers walk the aisles to fill each order.",
+  },
+  {
+    scene: <SceneTrail />,
+    when: "Day",
+    title: "Trails build up",
+    text: "Every pick makes that product's trail stronger.",
+  },
+  {
+    scene: <SceneNight />,
+    when: "Night",
+    title: "A few smart moves",
+    text: "Busy products swap places with quiet ones nearer dispatch.",
+  },
+  {
+    scene: <SceneTwin />,
+    when: "Always",
+    title: "The twin keeps score",
+    text: "Real orders are replayed to measure the walking saved.",
+  },
+];
+
+function Story() {
+  const [ref, seen] = useInView<HTMLDivElement>(0.2);
+  return (
+    <div ref={ref} className={`story ${seen ? "is-seen" : ""}`}>
+      {STORY.map((s, i) => (
+        <article key={s.title} className="story-card" style={{ transitionDelay: `${i * 120}ms` }}>
+          {s.scene}
+          <div className="story-text">
+            <span className={`story-when ${s.when === "Night" ? "is-night" : ""}`}>
+              {i + 1} · {s.when}
+            </span>
+            <strong>{s.title}</strong>
+            <span>{s.text}</span>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 const ANTS = [
   ["Ants leave scent", "Picks leave a trail"],
   ["Scent evaporates", "Trails fade by ρ each night"],
@@ -234,6 +288,7 @@ export default function HomePage({ index, go }: { index: Index; go: (tab: TabId)
           <div className="hero-actions">
             <a
               className="btn btn-primary btn-large btn-glow"
+              data-tip="hero-run"
               {...link("run")}
               onClick={(event) => {
                 event.preventDefault();
@@ -260,7 +315,7 @@ export default function HomePage({ index, go }: { index: Index; go: (tab: TabId)
             ))}
           </ol>
         </div>
-        <div className="hero-stage card">
+        <div className="hero-stage card" data-tip="demo">
           <TrailDemo onPhase={onPhase} paused={paused} />
           <button
             type="button"
@@ -271,6 +326,14 @@ export default function HomePage({ index, go }: { index: Index; go: (tab: TabId)
             {paused ? "▶" : "❚❚"}
           </button>
         </div>
+      </section>
+
+      <section className="home-section">
+        <div className="section-head">
+          <h2>A day and a night with Scentra</h2>
+          <span className="muted">Illustration</span>
+        </div>
+        <Story />
       </section>
 
       <section className="home-section">
@@ -301,6 +364,9 @@ export default function HomePage({ index, go }: { index: Index; go: (tab: TabId)
         <div className="section-head">
           <h2>Borrowed from ants</h2>
         </div>
+        <div className="ant-stage card">
+          <AntTrail />
+        </div>
         <div className="ants">
           {ANTS.map(([nature, scentra], i) => (
             <div key={nature} className="ant reveal" style={{ animationDelay: `${i * 70}ms` }}>
@@ -326,8 +392,8 @@ export default function HomePage({ index, go }: { index: Index; go: (tab: TabId)
         <div className="explore">
           {TOUR.map((step, i) => (
             <a key={step.tab} className="explore-card" {...link(step.tab)}>
-              <span className="explore-icon">
-                <Icon d={PAGE_ICONS[step.tab]} />
+              <span className="explore-thumb">
+                <ViewThumb tab={step.tab} />
               </span>
               <span className="explore-num">{i + 1}</span>
               <strong>{step.title}</strong>

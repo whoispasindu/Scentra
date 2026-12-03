@@ -84,6 +84,7 @@ export default function WhatIfTab({ index }: { index: Index }) {
             gap: 22,
           }}
           aria-label="Site settings"
+          data-tip="wi-settings"
         >
           <h2>Site settings</h2>
           {slider(
@@ -164,6 +165,7 @@ export default function WhatIfTab({ index }: { index: Index }) {
             gap: 10,
           }}
           aria-label="Net labour saved versus moves per night"
+          data-tip="wi-chart"
         >
           <div>
             <h2>Net labour saved vs moves per night</h2>
@@ -297,6 +299,7 @@ export default function WhatIfTab({ index }: { index: Index }) {
             className="notice"
             style={{ flex: "1 1 320px", padding: "24px 28px" }}
             aria-label="Recommendation"
+            data-tip="wi-rec"
           >
             <div style={{ fontSize: 13, fontWeight: 600, color: "#1c5cab" }}>Recommended</div>
             <div className="metric" style={{ fontSize: 34, marginTop: 4 }}>

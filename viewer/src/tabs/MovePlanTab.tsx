@@ -140,7 +140,7 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
     });
   return (
     <main className="main">
-      <section className="card plan-head" aria-label="Tonight's move plan">
+      <section className="card plan-head" aria-label="Tonight's move plan" data-tip="plan-head">
         <div>
           <h2>Tonight's move plan</h2>
           <p className="sub">Built from today's picks</p>
@@ -168,7 +168,7 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
             <div className="sub">scanned</div>
           </div>
         </div>
-        <div className="no-print" style={{ display: "flex", gap: 10 }}>
+        <div className="no-print" style={{ display: "flex", gap: 10 }} data-tip="plan-approve">
           <button
             type="button"
             className="btn"
@@ -205,7 +205,7 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
         </div>
       </section>
       <div className="pair pair-wide">
-        <section className="card" aria-label="Moves">
+        <section className="card" aria-label="Moves" data-tip="plan-table">
           <div className="scroll-x">
             <table className="table" style={{ minWidth: 560 }}>
               <thead>
@@ -295,6 +295,7 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
         <section
           className="card"
           aria-label="Where the moves happen"
+          data-tip="plan-map"
           style={{ display: "flex", flexDirection: "column", gap: 16 }}
         >
           <div>
