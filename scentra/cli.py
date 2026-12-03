@@ -4,7 +4,7 @@ from pathlib import Path
 import typer
 
 from scentra import benchmark as bench
-from scentra import config, data, orders, runner
+from scentra import config, data, evidence, orders, runner
 from scentra.custom import run_custom
 from scentra.layout import DISPATCH_POSITIONS, Warehouse
 
@@ -73,6 +73,15 @@ def sweep_command(
     )
     typer.echo(bench.format_sweep(sweep, minutes_per_move))
     typer.echo(f"written: {bench.write_json(sweep, 'sweep.json')}")
+
+
+@data_app.command("evidence")
+def data_evidence() -> None:
+    """Summarise demand skew, seasonality and new products; writes results/evidence.json."""
+    found = evidence.demand_evidence(data.load_processed())
+    for line in evidence.format_evidence(found):
+        typer.echo(line)
+    typer.echo(f"written: {bench.write_json(found, 'evidence.json')}")
 
 
 @data_app.command("clean")
