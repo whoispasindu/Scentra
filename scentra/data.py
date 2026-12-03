@@ -6,10 +6,10 @@ from pathlib import Path
 import pandas as pd
 
 from scentra import config
+from scentra.orders import UCI_COLUMNS, UCI_RULES, CheckReport, load_orders
 from scentra.workload import Workload, build_workload
 
 RAW_COLUMNS = ["Invoice", "StockCode", "Description", "Quantity", "InvoiceDate", "Price"]
-STOCK_CODE_PATTERN = r"^\d{5}[A-Za-z]{0,2}$"
 
 
 class DataValidationError(AssertionError):
@@ -44,17 +44,12 @@ def load_raw(workbook: Path | None = None) -> pd.DataFrame:
 
 def clean(raw: pd.DataFrame) -> pd.DataFrame:
     """Turn raw invoice rows into one row per (order, SKU) pick line."""
-    lines = raw.copy()
-    lines["Invoice"] = lines["Invoice"].astype(str)
-    lines["StockCode"] = lines["StockCode"].astype(str)
-    lines["InvoiceDate"] = pd.to_datetime(lines["InvoiceDate"], errors="coerce")
-    lines = lines[~lines["Invoice"].str.upper().str.startswith("C")]
-    lines = lines[(lines["Quantity"] > 0) & (lines["Price"] > 0)]
-    lines = lines[lines["StockCode"].str.match(STOCK_CODE_PATTERN, na=False)]
-    lines["StockCode"] = lines["StockCode"].str.upper()
-    lines = lines.drop_duplicates(["Invoice", "StockCode"])
-    lines["day"] = lines["InvoiceDate"].dt.normalize()
-    return lines.reset_index(drop=True)
+    return clean_with_report(raw)[0]
+
+
+def clean_with_report(raw: pd.DataFrame) -> tuple[pd.DataFrame, CheckReport]:
+    """Clean the UCI rows with the generic loader and its UCI rules."""
+    return load_orders(raw, UCI_COLUMNS, UCI_RULES)
 
 
 def summarise(lines: pd.DataFrame) -> dict[str, int]:

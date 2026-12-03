@@ -39,3 +39,6 @@ select = ["E", "F", "I", "B", "UP", "ERA"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["golden: needs the cleaned dataset and runs the full simulation"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Option", "typer.Argument"]
