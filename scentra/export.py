@@ -24,6 +24,7 @@ ENGINE_MODULES = (
     "__init__",
     "config",
     "layout",
+    "floorplan",
     "routing",
     "pheromone",
     "planner",

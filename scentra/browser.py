@@ -7,7 +7,7 @@ from pathlib import Path
 
 from scentra import config, scenarios
 from scentra.custom import StressOptions, run_custom
-from scentra.layout import Warehouse
+from scentra.floorplan import layout_from_dict
 from scentra.orders import CleaningRules, ColumnMap, guess_columns, load_orders, read_table
 from scentra.workload import Workload
 
@@ -79,7 +79,7 @@ def run(path: str, filename: str, mapping_json: str, dayfirst: bool, settings_js
     """Compare static, quarterly and Scentra on the upload; returns results and the move CSV."""
     settings = json.loads(settings_json)
     lines, report = _load(path, filename, json.loads(mapping_json), dayfirst)
-    warehouse = Warehouse(**settings["warehouse"])
+    warehouse = layout_from_dict(settings["warehouse"])
     params = config.PlannerParams(**settings["params"])
     stress = StressOptions(**settings.get("stress", {}))
     result = run_custom(

@@ -7,9 +7,9 @@ import numpy as np
 import pandas as pd
 
 from scentra import config, policies
-from scentra.constraints import Blockage, ConstraintSpec
+from scentra.constraints import Blockage, ConstraintSpec, SlotBlockage
+from scentra.floorplan import FloorPlan, Layout
 from scentra.kpi import RunResult, net_labour_hours, walking_hours_saved
-from scentra.layout import Warehouse
 from scentra.orders import CheckReport
 from scentra.stress import add_extra_orders
 from scentra.twin import DayRecord, ScanLoss, Twin
@@ -34,7 +34,7 @@ MOVE_LIST_COLUMNS = (
 class CustomRun:
     """Static, quarterly and Scentra compared on one uploaded order history."""
 
-    warehouse: Warehouse
+    warehouse: Layout
     params: config.PlannerParams
     split_date: str
     seed: int
@@ -100,7 +100,7 @@ def default_split(lines: pd.DataFrame) -> str:
 
 
 def describe_moves(
-    workload: Workload, warehouse: Warehouse, record: DayRecord, trail: np.ndarray
+    workload: Workload, warehouse: Layout, record: DayRecord, trail: np.ndarray
 ) -> list[dict]:
     rows = []
     for number, move in enumerate(record.moves, start=1):
@@ -138,7 +138,7 @@ class StressOptions:
             notes.append(f"{self.scan_loss:.0%} of scan records dropped from the trail input")
         if self.block_days:
             notes.append(
-                f"the 10 bays nearest dispatch in the best aisle closed for {self.block_days} "
+                f"the 10 bays nearest dispatch closed for {self.block_days} "
                 "picking days from the middle of the test period"
             )
         return notes
@@ -147,15 +147,22 @@ class StressOptions:
 Progress = Callable[[str, int, int], None]
 
 
-def blockage_for(workload: Workload, warehouse: Warehouse, picking_days: int) -> Blockage:
-    best_aisle = int(warehouse.geometry.aisle[warehouse.geometry.order[0]])
+def blockage_for(
+    workload: Workload, warehouse: Layout, picking_days: int
+) -> Blockage | SlotBlockage:
     start = str(workload.test_dates[len(workload.test_dates) // 2])
+    if isinstance(warehouse, FloorPlan):
+        geometry = warehouse.geometry
+        nearest = list(dict.fromkeys(geometry.bay[geometry.order].tolist()))[:10]
+        closed = np.nonzero(np.isin(geometry.bay, nearest))[0]
+        return SlotBlockage(tuple(int(s) for s in closed), start, picking_days)
+    best_aisle = int(warehouse.geometry.aisle[warehouse.geometry.order[0]])
     return Blockage(best_aisle, 0, min(9, warehouse.bays - 1), start, picking_days)
 
 
 def run_custom(
     lines: pd.DataFrame,
-    warehouse: Warehouse,
+    warehouse: Layout,
     params: config.PlannerParams = config.DEFAULT_PARAMS,
     split_date: str | None = None,
     seed: int = 1,

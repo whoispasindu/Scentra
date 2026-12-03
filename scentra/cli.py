@@ -6,6 +6,7 @@ import typer
 from scentra import benchmark as bench
 from scentra import config, data, evidence, export, orders, runner, scenarios, tuning
 from scentra.custom import run_custom
+from scentra.floorplan import FloorPlan, Layout
 from scentra.layout import DISPATCH_POSITIONS, Warehouse
 
 app = typer.Typer(
@@ -265,6 +266,9 @@ def run_command(
     aisle_pitch: float = typer.Option(4.0, help="Metres between aisle centres"),
     bay_width: float = typer.Option(1.2, help="Metres per bay"),
     dispatch: str = typer.Option("centre", help=f"One of {', '.join(DISPATCH_POSITIONS)}"),
+    plan: Path | None = typer.Option(
+        None, help="Floor plan JSON drawn in the app; replaces the rectangle options"
+    ),
     budget: int = typer.Option(10, "--K", help="Moves per night"),
     rho: float = typer.Option(0.02, help="Nightly fade rate"),
     theta: float = typer.Option(0.5, help="Swap threshold"),
@@ -277,14 +281,18 @@ def run_command(
     _, lines, report = load_upload(path, order_id, sku, date, quantity, name, dayfirst)
     for line in report.summary_lines():
         typer.echo(line)
-    warehouse = Warehouse(
-        aisles=aisles,
-        bays=bays,
-        levels=levels,
-        sides=sides,
-        aisle_pitch=aisle_pitch,
-        bay_width=bay_width,
-        dispatch=dispatch,
+    warehouse: Layout = (
+        FloorPlan.from_dict(json.loads(plan.read_text(encoding="utf-8")))
+        if plan
+        else Warehouse(
+            aisles=aisles,
+            bays=bays,
+            levels=levels,
+            sides=sides,
+            aisle_pitch=aisle_pitch,
+            bay_width=bay_width,
+            dispatch=dispatch,
+        )
     )
     params = config.PlannerParams(rho=rho, theta=theta, budget=budget)
     result = run_custom(lines, warehouse, params, split, seed, minutes_per_move, report)

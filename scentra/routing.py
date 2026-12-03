@@ -1,10 +1,14 @@
 import numpy as np
 
+from scentra.floorplan import FloorPlan, Layout
 from scentra.layout import DEFAULT_WAREHOUSE, Warehouse
 
 
-def route_distance(slots: np.ndarray, warehouse: Warehouse = DEFAULT_WAREHOUSE) -> float:
-    """S-shape walking distance in metres for one order picking the given slots."""
+def route_distance(slots: np.ndarray, warehouse: Layout = DEFAULT_WAREHOUSE) -> float:
+    """Walking distance in metres for one order picking the given slots: S-shape in a
+    rectangular warehouse, nearest-next-pick along the aisles of a drawn floor plan."""
+    if isinstance(warehouse, FloorPlan):
+        return warehouse.route_distance(slots)
     geometry = warehouse.geometry
     aisles = geometry.aisle[slots]
     visited = np.unique(aisles)
@@ -27,9 +31,11 @@ def route_distance(slots: np.ndarray, warehouse: Warehouse = DEFAULT_WAREHOUSE) 
 
 
 def route_distances(
-    slots: np.ndarray, order_starts: np.ndarray, warehouse: Warehouse = DEFAULT_WAREHOUSE
+    slots: np.ndarray, order_starts: np.ndarray, warehouse: Layout = DEFAULT_WAREHOUSE
 ) -> np.ndarray:
-    """S-shape distance for many orders at once; order i picks slots[order_starts[i]:next start]."""
+    """Distance for many orders at once; order i picks slots[order_starts[i]:next start]."""
+    if isinstance(warehouse, FloorPlan):
+        return warehouse.route_distances(slots, order_starts)
     n_orders = len(order_starts)
     if n_orders == 0:
         return np.zeros(0)

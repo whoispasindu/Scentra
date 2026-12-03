@@ -23,12 +23,27 @@ The site opens on a short animated explainer of how Scentra works, with the head
 
 ### Bring your own warehouse
 
-1. In the **Run** tab, set aisles, bays, levels, sides, spacing and where dispatch is.
+1. In the **Run** tab, either set aisles, bays, levels, sides, spacing and where dispatch is, or choose **Any shape** and draw your floor plan (see below).
 2. Load an order-lines file. One row per product per order is enough. You need an order id, a product code and a date; quantity and product name are optional.
 3. Check the column mapping. The check report lists rows kept and rows skipped, with the reason for each skipped row.
 4. Pick the learn/test split (default: the median day), the settings and any stress test (extra orders, lost scans, a blocked aisle), then press **Run**.
 
 A 12-month file of about 500,000 rows takes roughly 30 seconds on a laptop.
+
+### Warehouses of any shape
+
+Choose **Any shape · draw it** in step 1 to open the warehouse drawer. The floor is a grid of square cells; paint each one as a rack bay, aisle, wall or dispatch point, with a brush or a box. Start from a template (L-shape, U-shape, cross-dock, open floor with islands) or from your rectangle, and set the cell size in metres and the number of shelf levels. The drawer checks the plan as you draw: every rack needs an aisle beside it, every aisle must connect, and there must be at least one dispatch point. Racks are shaded by their walking distance from dispatch.
+
+In a drawn plan, pickers walk the shortest way along the drawn aisles, and each order is picked by going to the nearest next pick, starting and ending at the nearest dispatch point. Locations are named by row, column and level, such as `R07-C12-L2`, and the move list uses those names.
+
+**Plan files.** **Export plan** saves the drawing as JSON; **Import plan** reads it back. A plain text file also works, one row per line, using `#` rack, `.` aisle, `X` wall and `D` dispatch:
+
+```
+{"kind": "floor-plan", "version": 1, "name": "Main floor", "cell_size": 1.2, "levels": 4,
+ "rows": ["#.##.##.#", "#.##.##.#", "#.##.##.#", ".........", "XXXXDXXXX"]}
+```
+
+A plan can be up to 160 × 160 cells with at most 4,000 aisle cells beside racks. Larger sites can use bigger cells.
 
 ## Run the web app locally
 
@@ -70,6 +85,7 @@ On macOS or Linux use `.venv/bin/python` instead of `.venv/Scripts/python.exe`. 
 ```
 python -m scentra check orders.csv
 python -m scentra run orders.csv --aisles 16 --dispatch left
+python -m scentra run orders.csv --plan main_floor.json --K 10 --rho 0.05 --theta 1.0
 ```
 
 `check` prints the column mapping and the skip report. `run` compares static, quarterly and Scentra on your file and writes `results/custom/comparison.json` and `results/custom/moves_tonight.csv`. If a column is not detected, name it with `--order-id`, `--sku`, `--date`, `--quantity` or `--name`. Use `--dayfirst` for dates such as 31/12/2025. Run `python -m scentra run --help` for every warehouse and planner option. To match the settings tuned on year 1, add `--K 10 --rho 0.05 --theta 1.0`.
@@ -101,7 +117,7 @@ The golden test (`pytest -m golden`) needs the dataset and checks the Round 1 re
 ## Repository layout
 
 ```
-scentra/       Python engine: layout, routing, pheromone, planner, policies, twin, scenarios, tuning
+scentra/       Python engine: layout, floorplan, routing, pheromone, planner, policies, twin, scenarios, tuning
 experiments/   scenarios.yaml: every scenario and the tuned planner settings
 tests/         unit tests and the golden test
 viewer/        web app: React, Vite, TypeScript, three.js, Pyodide
@@ -113,7 +129,7 @@ docs/PLAN.md   Round 2 build plan
 ## Assumptions
 
 - Walking speed 1.0 m/s. One move takes 5 minutes of labour (can be changed in the Run tab).
-- Picking follows an S-shape route over the aisles each order touches.
+- Rectangular warehouses: picking follows an S-shape route over the aisles each order touches. Drawn floor plans: shortest paths along the drawn aisles with a nearest-next-pick order, so their metres are not directly comparable with the rectangle benchmark.
 - Only product-level pick counts are used. No worker or customer data.
 
 ## Troubleshooting

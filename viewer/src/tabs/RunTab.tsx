@@ -4,6 +4,9 @@ import { engine } from "../engine/client";
 import type { CheckResult, Inspection, Mapping, RunResult, RunSettings } from "../engine/messages";
 import { int, monthName, shortDate, signed } from "../lib/format";
 import WarehousePreview from "../components/WarehousePreview";
+import FloorPlanEditor from "../components/FloorPlanEditor";
+import PlanPreview from "../components/PlanCanvas";
+import { analyse, fromRectangle, type FloorPlanSpec, type RectangleSpec } from "../lib/floorplan";
 import { slotCount } from "../lib/layout";
 import { href } from "../route";
 import { NEXT_STEPS } from "../lib/tour";
@@ -26,6 +29,8 @@ const SAMPLE_NAME = "sample_orders.csv.gz";
 const LARGE_FILE = 80 * 1024 * 1024;
 
 type Stage = "start" | "loading" | "mapping" | "checked" | "running" | "done";
+type Settings = Omit<RunSettings, "warehouse"> & { warehouse: RectangleSpec };
+type Shape = "rectangle" | "plan";
 type Opened = { mapping: Mapping; dayfirst: boolean; check: CheckResult };
 
 function guessDayFirst(inspection: Inspection, dateColumn: string): boolean {
@@ -470,7 +475,12 @@ export default function RunTab({ index }: { index: Index }) {
   const [result, setResult] = useState<RunResult | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
-  const [settings, setSettings] = useState<RunSettings>(() => ({
+  const [shape, setShape] = useState<Shape>("rectangle");
+  const [floor, setFloor] = useState<FloorPlanSpec | null>(null);
+  const [drawing, setDrawing] = useState(false);
+  const planInfo = useMemo(() => (floor ? analyse(floor) : null), [floor]);
+  const usePlan = shape === "plan" && !!floor && !!planInfo;
+  const [settings, setSettings] = useState<Settings>(() => ({
     warehouse: {
       aisles: index.warehouse.aisles,
       bays: index.warehouse.bays,
@@ -503,12 +513,13 @@ export default function RunTab({ index }: { index: Index }) {
   );
 
   const fullWarehouse = { ...index.warehouse, ...settings.warehouse };
-  const slots = slotCount(fullWarehouse);
+  const slots = usePlan ? planInfo.slots : slotCount(fullWarehouse);
+  const planProblem = usePlan && planInfo.problems.length ? planInfo.problems[0] : null;
   const report = check?.report;
   const fits = report ? report.skus <= slots : true;
   const days = check?.days ?? [];
   const w = settings.warehouse;
-  const updateWarehouse = (patch: Partial<RunSettings["warehouse"]>) =>
+  const updateWarehouse = (patch: Partial<RectangleSpec>) =>
     setSettings({ ...settings, warehouse: { ...w, ...patch } });
 
   async function runCheck(next: Mapping, first: boolean): Promise<CheckResult | null> {
@@ -602,7 +613,7 @@ export default function RunTab({ index }: { index: Index }) {
         type: "run",
         mapping: useMapping,
         dayfirst: useDayfirst,
-        settings: { ...settings, split },
+        settings: { ...settings, warehouse: usePlan ? floor : settings.warehouse, split },
       });
       setResult(found);
       setStage("done");
@@ -629,21 +640,34 @@ export default function RunTab({ index }: { index: Index }) {
   }, [progress]);
 
   const busy = stage === "loading" || stage === "running";
-  const ready = !!report && fits && days.length >= 2 && report.rows_kept > 0;
-  const blocker = !file
-    ? "Load an order file or run on the sample"
-    : stage === "mapping"
-      ? "Match the columns in step 2, then check rows"
-      : report && !fits
-        ? `${int(report.skus)} products need more than ${int(slots)} slots: enlarge step 1`
-        : report && report.rows_kept === 0
-          ? "No usable rows: check the column mapping"
-          : report && days.length < 2
-            ? "Need at least two picking days"
-            : null;
+  const ready = !!report && fits && days.length >= 2 && report.rows_kept > 0 && !planProblem;
+  const blocker = planProblem
+    ? `Floor plan: ${planProblem}`
+    : !file
+      ? "Load an order file or run on the sample"
+      : stage === "mapping"
+        ? "Match the columns in step 2, then check rows"
+        : report && !fits
+          ? `${int(report.skus)} products need more than ${int(slots)} slots: enlarge step 1`
+          : report && report.rows_kept === 0
+            ? "No usable rows: check the column mapping"
+            : report && days.length < 2
+              ? "Need at least two picking days"
+              : null;
 
   return (
     <main className="main">
+      {drawing && (
+        <FloorPlanEditor
+          initial={floor ?? fromRectangle(w)}
+          onCancel={() => setDrawing(false)}
+          onDone={(next) => {
+            setFloor(next);
+            setShape("plan");
+            setDrawing(false);
+          }}
+        />
+      )}
       {!file && (
         <section
           className="card quickstart"
@@ -695,9 +719,54 @@ export default function RunTab({ index }: { index: Index }) {
             title="Your warehouse"
             aside={<span className="muted">{int(slots)} pick slots</span>}
           >
+            <div className="seg shape-switch" role="group" aria-label="Warehouse shape">
+              <button
+                type="button"
+                aria-pressed={shape === "rectangle"}
+                onClick={() => setShape("rectangle")}
+              >
+                Rectangle
+              </button>
+              <button
+                type="button"
+                aria-pressed={shape === "plan"}
+                data-tip="run-shape"
+                onClick={() => {
+                  setShape("plan");
+                  if (!floor) {
+                    setFloor(fromRectangle(w));
+                    setDrawing(true);
+                  }
+                }}
+              >
+                Any shape · draw it
+              </button>
+            </div>
+            {usePlan ? (
+              <div className="plan-summary">
+                <div>
+                  <strong>{floor.name}</strong>
+                  <span className="muted">
+                    {(floor.rows[0].length * floor.cell_size).toFixed(0)} m ×{" "}
+                    {(floor.rows.length * floor.cell_size).toFixed(0)} m · {int(planInfo.racks)}{" "}
+                    bays × {floor.levels} levels · farthest rack{" "}
+                    {planInfo.farthestMetres.toFixed(0)} m
+                  </span>
+                  {planProblem && <span className="drawer-problems">{planProblem}</span>}
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy}
+                  onClick={() => setDrawing(true)}
+                >
+                  Open the drawer
+                </button>
+              </div>
+            ) : null}
             <div
               style={{
-                display: "grid",
+                display: usePlan ? "none" : "grid",
                 gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
                 gap: "10px 12px",
               }}
@@ -747,9 +816,20 @@ export default function RunTab({ index }: { index: Index }) {
                 onChange={(v) => setSettings({ ...settings, minutes_per_move: v })}
               />
             </div>
+            {usePlan && (
+              <div style={{ maxWidth: 200 }}>
+                <NumberField
+                  label="Minutes per move"
+                  value={settings.minutes_per_move}
+                  min={1}
+                  max={60}
+                  onChange={(v) => setSettings({ ...settings, minutes_per_move: v })}
+                />
+              </div>
+            )}
             <div
               style={{
-                display: "flex",
+                display: usePlan ? "none" : "flex",
                 flexWrap: "wrap",
                 gap: "10px 22px",
                 alignItems: "center",
@@ -792,10 +872,17 @@ export default function RunTab({ index }: { index: Index }) {
                 </span>
               </span>
             </div>
-            {result && <WarehousePreview w={fullWarehouse} maxHeight={220} />}
+            {result &&
+              (usePlan ? (
+                <PlanPreview plan={floor} maxHeight={220} />
+              ) : (
+                <WarehousePreview w={fullWarehouse} maxHeight={220} />
+              ))}
             <More summary="Assumptions">
               Walking speed {index.walking_speed_mps} m/s and minutes per move are assumptions.
-              Layouts are rectangular with one dispatch point and S-shape picking routes.
+              Rectangle: parallel aisles, one dispatch point, S-shape picking routes. Drawn plans:
+              pickers walk the shortest way along the drawn aisles and pick each order by going to
+              the nearest next pick, starting and ending at the nearest dispatch point.
             </More>
           </Step>
 
@@ -1155,10 +1242,16 @@ export default function RunTab({ index }: { index: Index }) {
               aria-labelledby="plan-title"
             >
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                <h2 id="plan-title">Your warehouse from above</h2>
-                <span className="muted">{int(slots)} pick slots</span>
+                <h2 id="plan-title">{usePlan ? floor.name : "Your warehouse from above"}</h2>
+                {usePlan ? (
+                  <button type="button" className="btn" onClick={() => setDrawing(true)}>
+                    Edit in the drawer
+                  </button>
+                ) : (
+                  <span className="muted">{int(slots)} pick slots</span>
+                )}
               </div>
-              <WarehousePreview w={fullWarehouse} />
+              {usePlan ? <PlanPreview plan={floor} /> : <WarehousePreview w={fullWarehouse} />}
               <p className="sub" style={{ margin: 0, fontSize: 14 }}>
                 Scentra keeps the busiest products in the dark bays, nearest dispatch.
               </p>

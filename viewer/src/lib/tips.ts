@@ -42,6 +42,11 @@ export const TIPS: Record<PageId, Tip[]> = {
       text: "Aisles, bays and where dispatch is. Keep the defaults if you are just exploring.",
     },
     {
+      target: "run-shape",
+      title: "Any shape",
+      text: "Not a rectangle? Switch here and draw your floor plan: racks, aisles, walls and dispatch doors.",
+    },
+    {
       target: "run-step-2",
       title: "2 · Your orders",
       text: "A CSV or Excel file with one row per product per order. It never leaves this browser.",

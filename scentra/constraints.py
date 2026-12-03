@@ -26,6 +26,19 @@ class Blockage:
 
 
 @dataclass(frozen=True)
+class SlotBlockage:
+    """Named slots closed from the first picking day on or after start for a number of picking
+    days; used where a warehouse has no aisle and bay numbering, such as a drawn floor plan."""
+
+    slot_ids: tuple[int, ...]
+    start: str
+    picking_days: int
+
+    def slots(self, warehouse: object) -> np.ndarray:
+        return np.array(self.slot_ids, dtype=int)
+
+
+@dataclass(frozen=True)
 class ConstraintSpec:
     """Picklable recipe for constraints: synthetic product tags plus slot rules and blockages.
 
@@ -37,7 +50,7 @@ class ConstraintSpec:
     heavy_share: float = 0.10
     cold_aisles: tuple[int, ...] = (0, 1)
     heavy_levels: tuple[int, ...] = (0, 1)
-    blockages: tuple[Blockage, ...] = field(default_factory=tuple)
+    blockages: tuple[Blockage | SlotBlockage, ...] = field(default_factory=tuple)
 
     def build(self, warehouse: Warehouse, n_skus: int) -> "Constraints":
         rng = np.random.default_rng(self.tag_seed)

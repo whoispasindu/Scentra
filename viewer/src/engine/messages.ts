@@ -1,3 +1,5 @@
+import type { FloorPlanSpec, RectangleSpec } from "../lib/floorplan";
+
 export interface Mapping {
   order_id: string;
   sku: string;
@@ -31,15 +33,7 @@ export interface CheckResult {
 }
 
 export interface RunSettings {
-  warehouse: {
-    aisles: number;
-    bays: number;
-    levels: number;
-    sides: number;
-    aisle_pitch: number;
-    bay_width: number;
-    dispatch: "left" | "centre" | "right";
-  };
+  warehouse: RectangleSpec | FloorPlanSpec;
   params: { rho: number; theta: number; budget: number; retarget: boolean };
   split: string | null;
   seed: number;
