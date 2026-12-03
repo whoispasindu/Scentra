@@ -81,14 +81,26 @@ export interface RunResult {
   orders_tested: number;
 }
 
+export interface ScenarioRun {
+  id: string;
+  passed: boolean | null;
+  result: string;
+  headline: string;
+  headline_note: string;
+  seeds: number[];
+  seconds: number;
+}
+
 export type Request =
   | { id: number; type: "init"; bundleUrl: string }
   | { id: number; type: "inspect"; name: string; bytes: ArrayBuffer }
   | { id: number; type: "check"; mapping: Mapping; dayfirst: boolean }
-  | { id: number; type: "run"; mapping: Mapping; dayfirst: boolean; settings: RunSettings };
+  | { id: number; type: "run"; mapping: Mapping; dayfirst: boolean; settings: RunSettings }
+  | { id: number; type: "scenario"; scenario: string; seeds: number[]; dataBase: string };
 
 export type Reply =
   | { id: number; type: "done"; payload: unknown }
   | { id: number; type: "failed"; message: string }
   | { type: "status"; message: string }
-  | { type: "progress"; policy: string; done: number; total: number };
+  | { type: "progress"; policy: string; done: number; total: number }
+  | { type: "scenario-progress"; message: string };

@@ -4,6 +4,8 @@ import type { Reply, Request } from "./messages";
 const PYODIDE_VERSION = "314.0.8";
 const INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
 const UPLOAD_DIR = "/home/pyodide/upload";
+const REPLAY_DIR = "/home/pyodide/replay";
+const REPLAY_FILES = ["workload.npz", "workload_validation.npz"];
 
 interface PyModule {
   inspect_file: (path: string, name: string) => string;
@@ -15,6 +17,13 @@ interface PyModule {
     dayfirst: boolean,
     settings: string,
     progress: (policy: string, done: number, total: number) => void,
+  ) => string;
+  run_scenario: (
+    workload: string,
+    validation: string,
+    scenario: string,
+    seeds: string,
+    progress: (message: string) => void,
   ) => string;
 }
 
@@ -28,6 +37,8 @@ interface Pyodide {
 let pyodide: Pyodide | null = null;
 let engine: PyModule | null = null;
 let file: { path: string; name: string } | null = null;
+let replayReady = false;
+let scipyReady = false;
 
 const post = (reply: Reply) => self.postMessage(reply);
 
@@ -37,7 +48,7 @@ async function init(bundleUrl: string) {
   const { loadPyodide } = await import(/* @vite-ignore */ `${INDEX_URL}pyodide.mjs`);
   pyodide = (await loadPyodide({ indexURL: INDEX_URL })) as Pyodide;
   post({ type: "status", message: "Loading numpy and pandas" });
-  await pyodide.loadPackage(["numpy", "pandas"]);
+  await pyodide.loadPackage(["numpy", "pandas", "pyyaml"]);
   post({ type: "status", message: "Loading the Scentra engine" });
   const bundle = await (await fetch(bundleUrl)).arrayBuffer();
   pyodide.unpackArchive(bundle, "zip", { extractDir: "/home/pyodide" });
@@ -49,6 +60,7 @@ async function init(bundleUrl: string) {
 async function handle(request: Request): Promise<unknown> {
   if (request.type === "init") return init(request.bundleUrl);
   if (!pyodide || !engine) throw new Error("engine not loaded");
+  if (request.type === "scenario") return scenario(pyodide, engine, request);
   if (request.type === "inspect") {
     const name = request.name.replace(/[^\w.-]/g, "_");
     if (/\.xlsx?$|\.xlsm$/i.test(name)) {
@@ -74,6 +86,38 @@ async function handle(request: Request): Promise<unknown> {
       request.dayfirst,
       JSON.stringify(request.settings),
       (policy, done, total) => post({ type: "progress", policy, done, total }),
+    ),
+  );
+}
+
+async function scenario(
+  py: Pyodide,
+  module: PyModule,
+  request: Extract<Request, { type: "scenario" }>,
+): Promise<unknown> {
+  if (!replayReady) {
+    post({ type: "scenario-progress", message: "Downloading the replay data (4 MB)" });
+    py.FS.mkdirTree(REPLAY_DIR);
+    for (const name of REPLAY_FILES) {
+      const response = await fetch(`${request.dataBase}${name}`);
+      if (!response.ok) throw new Error(`${name}: ${response.status}`);
+      py.FS.writeFile(`${REPLAY_DIR}/${name}`, new Uint8Array(await response.arrayBuffer()));
+    }
+    replayReady = true;
+  }
+  if (request.scenario === "G1" && !scipyReady) {
+    post({ type: "scenario-progress", message: "Loading scipy for the exact optimum" });
+    await py.loadPackage(["scipy"]);
+    scipyReady = true;
+  }
+  post({ type: "scenario-progress", message: "Replaying orders" });
+  return JSON.parse(
+    module.run_scenario(
+      `${REPLAY_DIR}/${REPLAY_FILES[0]}`,
+      `${REPLAY_DIR}/${REPLAY_FILES[1]}`,
+      request.scenario,
+      JSON.stringify(request.seeds),
+      (message) => post({ type: "scenario-progress", message }),
     ),
   );
 }

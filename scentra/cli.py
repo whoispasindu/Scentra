@@ -221,6 +221,10 @@ def export_viewer_command(
     if found.exists():
         (out / "scenarios.json").write_text(found.read_text())
     typer.echo(f"engine bundle: {export.write_engine_bundle(out)}")
+    window = next(s for s in plan["scenarios"] if s["kind"] == "out_of_sample")
+    validation = data.load_window_workload(window["validate_from"], window["validate_to"])
+    for path in export.write_scenario_data(ctx.workload, validation, out):
+        typer.echo(f"scenario data: {path}")
     if sample or not (out / "sample_orders.csv.gz").exists():
         typer.echo(f"sample: {export.write_sample(data.load_raw(), out)}")
     typer.echo(f"days: {len(index['dates'])}, written to {out}")

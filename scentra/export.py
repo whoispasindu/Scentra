@@ -37,8 +37,11 @@ ENGINE_MODULES = (
     "custom",
     "runner",
     "tuning",
+    "scenarios",
+    "gapcheck",
     "browser",
 )
+SCENARIO_DATA = ("workload.npz", "workload_validation.npz")
 
 
 def trail_bins(slot_of: np.ndarray, trail: np.ndarray, n_slots: int) -> str:
@@ -212,14 +215,23 @@ def whatif_grid(
 
 
 def write_engine_bundle(out: Path) -> Path:
-    """Zip the engine modules for Pyodide; the web app unpacks it into its file system."""
+    """Zip the engine modules and the scenario plan for Pyodide; the web app unpacks it."""
     target = out.parent / "py" / "scentra.zip"
     target.parent.mkdir(parents=True, exist_ok=True)
     source = Path(__file__).resolve().parent
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as bundle:
         for name in ENGINE_MODULES:
             bundle.write(source / f"{name}.py", f"scentra/{name}.py")
+        bundle.write(config.ROOT / "experiments" / "scenarios.yaml", "experiments/scenarios.yaml")
     return target
+
+
+def write_scenario_data(workload: Workload, validation: Workload, out: Path) -> list[Path]:
+    """The replay and year-1 validation workloads, so the Tests tab can re-run scenarios."""
+    targets = [out / name for name in SCENARIO_DATA]
+    workload.save(targets[0])
+    validation.save(targets[1])
+    return targets
 
 
 def write_sample(raw_rows, out: Path, start: str = "2010-09-01", end: str = "2011-09-01") -> Path:

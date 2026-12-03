@@ -8,7 +8,6 @@ import yaml
 
 from scentra import config, policies
 from scentra.constraints import Blockage, ConstraintSpec
-from scentra.gapcheck import gap_check
 from scentra.kpi import RunResult, net_labour_hours
 from scentra.layout import DEFAULT_WAREHOUSE
 from scentra.runner import RunSpec, run_specs
@@ -41,10 +40,11 @@ class Context:
     cache: dict = field(default_factory=dict)
     params: config.PlannerParams = config.DEFAULT_PARAMS
     round1_params: config.PlannerParams = config.DEFAULT_PARAMS
+    validation: Workload | None = None
 
     def run(self, workload: Workload, specs: list[RunSpec]) -> list[RunResult]:
         if self.jobs <= 1:
-            return run_specs(specs, workload)
+            return run_specs(specs, workload, progress=self.progress)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "workload.npz"
             workload.save(path)
@@ -345,7 +345,7 @@ def new_products(ctx: Context, spec: dict) -> dict:
                 new_line = ~known[day.route_skus]
                 order_of_line = np.repeat(
                     np.arange(day.n_orders),
-                    np.diff(np.append(day.order_starts, len(day.route_skus))),
+                    np.diff(np.append(day.order_starts, len(day.route_skus))).astype(np.intp),
                 )
                 has_new = np.bincount(order_of_line[new_line], minlength=day.n_orders) > 0
                 totals["metres"] += float(day_record.order_metres[has_new].sum())
@@ -466,9 +466,11 @@ def constraints(ctx: Context, spec: dict) -> dict:
 def validation_grid(ctx: Context, spec: dict) -> tuple[list[Cell], Workload]:
     key = ("grid", spec["validate_from"], spec["validate_to"])
     if key not in ctx.cache:
-        from scentra import data
+        validation = ctx.validation
+        if validation is None:
+            from scentra import data
 
-        validation = data.load_window_workload(spec["validate_from"], spec["validate_to"])
+            validation = data.load_window_workload(spec["validate_from"], spec["validate_to"])
         ctx.cache[key] = (evaluate_grid(validation, ctx.seeds, ctx.run), validation)
     return ctx.cache[key]
 
@@ -562,6 +564,8 @@ def out_of_sample(ctx: Context, spec: dict) -> dict:
 
 
 def gap(ctx: Context, spec: dict) -> dict:
+    from scentra.gapcheck import gap_check
+
     found = gap_check(ctx.workload, spec["date"], spec["products"], spec["budget"])
     main = found["runs"]["theta=0.5"]
     no_threshold = found["runs"]["theta=0"]

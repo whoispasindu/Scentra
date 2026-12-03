@@ -3,7 +3,10 @@ import { dataUrl, type Index } from "../data";
 import { engine } from "../engine/client";
 import type { CheckResult, Inspection, Mapping, RunResult, RunSettings } from "../engine/messages";
 import { int, monthName, shortDate, signed } from "../lib/format";
+import WarehousePreview from "../components/WarehousePreview";
 import { slotCount } from "../lib/layout";
+import { href } from "../route";
+import { NEXT_STEPS } from "../lib/tour";
 
 const FIELDS: { key: keyof Mapping; label: string; required: boolean }[] = [
   { key: "order_id", label: "Order id", required: true },
@@ -21,6 +24,7 @@ const SAMPLE_NAME = "sample_orders.csv.gz";
 const LARGE_FILE = 80 * 1024 * 1024;
 
 type Stage = "start" | "loading" | "mapping" | "checked" | "running" | "done";
+type Opened = { mapping: Mapping; dayfirst: boolean; check: CheckResult };
 
 function guessDayFirst(inspection: Inspection, dateColumn: string): boolean {
   const column = inspection.headers.indexOf(dateColumn);
@@ -100,53 +104,6 @@ function NumberField({
         }}
       />
     </label>
-  );
-}
-
-function Preview({ settings }: { settings: RunSettings }) {
-  const w = settings.warehouse;
-  const shown = Math.min(w.aisles, 60);
-  const left = { left: "2%", centre: "50%", right: "98%" }[w.dispatch];
-  const shift = { left: "0", centre: "-50%", right: "-100%" }[w.dispatch];
-  return (
-    <div
-      role="img"
-      aria-label={`Top-down preview: ${w.aisles} aisles, dispatch on the ${w.dispatch}`}
-      style={{
-        position: "relative",
-        background: "#f3f3f1",
-        borderRadius: 8,
-        padding: "12px 12px 30px",
-        height: 120,
-      }}
-    >
-      <div style={{ display: "flex", gap: 3, height: "100%" }}>
-        {Array.from({ length: shown }, (_, i) => (
-          <div key={i} style={{ flex: "1 1 0", display: "flex", gap: 1, minWidth: 0 }}>
-            {Array.from({ length: w.sides }, (_, s) => (
-              <div key={s} style={{ flex: "1 1 0", background: "#9ec5f4", borderRadius: 1 }} />
-            ))}
-          </div>
-        ))}
-      </div>
-      <div
-        style={{
-          position: "absolute",
-          bottom: 6,
-          left,
-          transform: `translateX(${shift})`,
-          fontSize: 10,
-          fontWeight: 700,
-          letterSpacing: "0.06em",
-          color: "#fff",
-          background: "#9aa3ad",
-          borderRadius: 3,
-          padding: "3px 8px",
-        }}
-      >
-        DISPATCH
-      </div>
-    </div>
   );
 }
 
@@ -455,6 +412,43 @@ function Results({ result, fileName }: { result: RunResult; fileName: string }) 
   );
 }
 
+function NextSteps() {
+  return (
+    <section
+      id="next-steps"
+      className="card"
+      style={{ display: "flex", flexDirection: "column", gap: 12, scrollMarginTop: 80 }}
+      aria-labelledby="next-title"
+    >
+      <div>
+        <h2 id="next-title">What to look at next</h2>
+        <p className="sub">
+          Your file's results are above. These views open the full benchmark, two years of real
+          orders replayed day by day, so you can see how Scentra gets there.
+        </p>
+      </div>
+      <ol className="next-steps">
+        {NEXT_STEPS.map((step, i) => (
+          <li key={step.tab}>
+            <a href={href({ tab: step.tab, day: null })}>
+              <span className="badge-num">{i + 2}</span>
+              <span style={{ minWidth: 0 }}>
+                <strong>{step.title}</strong>
+                <span className="sub" style={{ display: "block", margin: "2px 0 0" }}>
+                  {step.why}
+                </span>
+              </span>
+              <span aria-hidden="true" className="next-arrow">
+                →
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 export default function RunTab({ index }: { index: Index }) {
   const [stage, setStage] = useState<Stage>("start");
   const [status, setStatus] = useState("");
@@ -470,6 +464,7 @@ export default function RunTab({ index }: { index: Index }) {
   );
   const [result, setResult] = useState<RunResult | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const [settings, setSettings] = useState<RunSettings>(() => ({
     warehouse: {
       aisles: index.warehouse.aisles,
@@ -496,12 +491,14 @@ export default function RunTab({ index }: { index: Index }) {
     () =>
       engine.listen((reply) => {
         if (reply.type === "status") setStatus(reply.message);
-        else setProgress({ policy: reply.policy, done: reply.done, total: reply.total });
+        else if (reply.type === "progress")
+          setProgress({ policy: reply.policy, done: reply.done, total: reply.total });
       }),
     [],
   );
 
-  const slots = slotCount({ ...index.warehouse, ...settings.warehouse });
+  const fullWarehouse = { ...index.warehouse, ...settings.warehouse };
+  const slots = slotCount(fullWarehouse);
   const report = check?.report;
   const fits = report ? report.skus <= slots : true;
   const days = check?.days ?? [];
@@ -509,7 +506,7 @@ export default function RunTab({ index }: { index: Index }) {
   const updateWarehouse = (patch: Partial<RunSettings["warehouse"]>) =>
     setSettings({ ...settings, warehouse: { ...w, ...patch } });
 
-  async function runCheck(next: Mapping, first: boolean) {
+  async function runCheck(next: Mapping, first: boolean): Promise<CheckResult | null> {
     setError(null);
     setStage("loading");
     setStatus("Checking your rows");
@@ -522,23 +519,22 @@ export default function RunTab({ index }: { index: Index }) {
       setCheck(found);
       setSplitIndex(Math.floor(found.days.length / 2));
       setStage("checked");
+      return found;
     } catch (e) {
       setError((e as Error).message);
       setStage("mapping");
+      return null;
     }
   }
 
-  async function open(name: string, bytes: ArrayBuffer) {
+  async function open(name: string, bytes: ArrayBuffer): Promise<Opened | null> {
     setError(null);
     setResult(null);
     setCheck(null);
     setStage("loading");
     setFile({ name, size: bytes.byteLength });
     try {
-      await engine.request({
-        type: "init",
-        bundleUrl: new URL(`${import.meta.env.BASE_URL}py/scentra.zip`, window.location.href).href,
-      });
+      await engine.init();
       setStatus("Reading your file");
       const found = await engine.request<Inspection>({ type: "inspect", name, bytes }, [bytes]);
       setInspection(found);
@@ -552,35 +548,62 @@ export default function RunTab({ index }: { index: Index }) {
       setMapping(guess);
       const first = guess.date ? guessDayFirst(found, guess.date) : false;
       setDayfirst(first);
-      if (guess.order_id && guess.sku && guess.date) await runCheck(guess, first);
-      else setStage("mapping");
+      if (guess.order_id && guess.sku && guess.date) {
+        const found = await runCheck(guess, first);
+        return found ? { mapping: guess, dayfirst: first, check: found } : null;
+      }
+      setStage("mapping");
+      return null;
     } catch (e) {
       setError((e as Error).message);
       setStage("start");
+      return null;
     }
   }
 
-  async function useSample() {
+  async function loadSample(): Promise<Opened | null> {
+    setError(null);
     setStatus("Downloading the sample (5.6 MB)");
     setStage("loading");
-    const response = await fetch(dataUrl(SAMPLE_NAME));
-    await open(SAMPLE_NAME, await response.arrayBuffer());
+    try {
+      const response = await fetch(dataUrl(SAMPLE_NAME));
+      if (!response.ok) throw new Error(`sample download failed: ${response.status}`);
+      return await open(SAMPLE_NAME, await response.arrayBuffer());
+    } catch (e) {
+      setError((e as Error).message);
+      setStage("start");
+      return null;
+    }
   }
 
-  async function run() {
-    if (!mapping) return;
+  async function runSample() {
+    const opened = await loadSample();
+    if (!opened || opened.check.report.skus > slots || opened.check.days.length < 2) return;
+    const middle = opened.check.days[Math.floor(opened.check.days.length / 2)];
+    await run(opened.mapping, opened.dayfirst, middle);
+  }
+
+  async function run(
+    useMapping: Mapping | null = mapping,
+    useDayfirst: boolean = dayfirst,
+    split: string | null = days[splitIndex] ?? null,
+  ) {
+    if (!useMapping) return;
     setError(null);
     setStage("running");
     setProgress(null);
     try {
       const found = await engine.request<RunResult>({
         type: "run",
-        mapping,
-        dayfirst,
-        settings: { ...settings, split: days[splitIndex] ?? null },
+        mapping: useMapping,
+        dayfirst: useDayfirst,
+        settings: { ...settings, split },
       });
       setResult(found);
       setStage("done");
+      requestAnimationFrame(() =>
+        resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
     } catch (e) {
       setError((e as Error).message);
       setStage("checked");
@@ -594,9 +617,55 @@ export default function RunTab({ index }: { index: Index }) {
   }, [progress]);
 
   const busy = stage === "loading" || stage === "running";
+  const ready = !!report && fits && days.length >= 2 && report.rows_kept > 0;
+  const blocker = !file
+    ? "Load an order file or run on the sample"
+    : stage === "mapping"
+      ? "Match the columns in step 2, then check rows"
+      : report && !fits
+        ? `${int(report.skus)} products need more than ${int(slots)} slots: enlarge step 1`
+        : report && report.rows_kept === 0
+          ? "No usable rows: check the column mapping"
+          : report && days.length < 2
+            ? "Need at least two picking days"
+            : null;
 
   return (
     <main className="main">
+      {!file && (
+        <section className="card quickstart" aria-labelledby="quickstart-title">
+          <div style={{ flex: "1 1 420px", minWidth: 0 }}>
+            <h1 id="quickstart-title">Try Scentra on a warehouse in about a minute</h1>
+            <p className="sub">
+              Scentra learns from past orders which products are busy, then replays the rest three
+              ways: a static layout, a quarterly re-slot and Scentra's few moves a night. You see
+              the walking for each. Nothing leaves this browser.
+            </p>
+          </div>
+          <div className="quickstart-actions">
+            <button
+              type="button"
+              className="btn btn-primary btn-large"
+              disabled={busy}
+              onClick={runSample}
+            >
+              Run on sample data
+            </button>
+            <button
+              type="button"
+              className="btn btn-large"
+              disabled={busy}
+              onClick={() => picker.current?.click()}
+            >
+              Use my own order file
+            </button>
+            <span className="muted">
+              Sample: 12 months of real orders, UCI Online Retail II. To use your own layout, set
+              step 1 first.
+            </span>
+          </div>
+        </section>
+      )}
       <div className="row">
         <div
           style={{
@@ -709,7 +778,7 @@ export default function RunTab({ index }: { index: Index }) {
                 </span>
               </span>
             </div>
-            <Preview settings={settings} />
+            {result && <WarehousePreview w={fullWarehouse} maxHeight={220} />}
             <p className="muted" style={{ margin: 0 }}>
               Walking speed {index.walking_speed_mps} m/s and minutes per move are assumptions.
               Layouts are rectangular with one dispatch point and S-shape picking routes.
@@ -770,7 +839,7 @@ export default function RunTab({ index }: { index: Index }) {
               >
                 Choose file
               </button>
-              <button type="button" className="btn" disabled={busy} onClick={useSample}>
+              <button type="button" className="btn" disabled={busy} onClick={() => loadSample()}>
                 Use sample data
               </button>
             </div>
@@ -899,7 +968,7 @@ export default function RunTab({ index }: { index: Index }) {
             )}
           </Step>
 
-          <Step n={3} title="Test and run">
+          <Step n={3} title="Settings (optional)">
             {days.length > 1 ? (
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
@@ -1034,38 +1103,6 @@ export default function RunTab({ index }: { index: Index }) {
                 );
               })}
             </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ minHeight: 48, fontSize: 15 }}
-              disabled={busy || !report || !fits || days.length < 2 || report.rows_kept === 0}
-              onClick={run}
-            >
-              {stage === "running"
-                ? `Running… ${progressPct}%`
-                : result
-                  ? "Run again"
-                  : "Run simulation"}
-            </button>
-            {stage === "running" && (
-              <div
-                role="progressbar"
-                aria-valuenow={progressPct}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                style={{ height: 6, background: "#ecebe7", borderRadius: 3 }}
-              >
-                <div
-                  style={{
-                    width: `${progressPct}%`,
-                    height: 6,
-                    background: "#2a78d6",
-                    borderRadius: 3,
-                    transition: "width .2s",
-                  }}
-                />
-              </div>
-            )}
             <p className="muted" style={{ margin: 0 }}>
               Runs static, quarterly re-slot and Scentra on the same orders, inside this browser.
               The same Python engine produces every number on this site.
@@ -1079,43 +1116,112 @@ export default function RunTab({ index }: { index: Index }) {
         </div>
 
         <div
+          ref={resultsRef}
           style={{
             flex: "999 1 620px",
             minWidth: 0,
             display: "flex",
             flexDirection: "column",
             gap: 12,
+            scrollMarginTop: 80,
           }}
         >
           {result && file ? (
-            <Results result={result} fileName={file.name} />
+            <>
+              <Results result={result} fileName={file.name} />
+              <NextSteps />
+            </>
           ) : (
-            <section className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <h2>Try Scentra on your own warehouse</h2>
-              <p className="sub" style={{ fontSize: 14, lineHeight: 1.6 }}>
-                Describe your pick area, load a file of order lines (order id, product code, date)
-                and Scentra replays them twice: once on a static layout set from your learning
-                period, once healing a few moves each night. You get walking per order for both, a
-                quarterly re-slot for comparison, and tonight's move list as a CSV.
-              </p>
-              <p className="sub" style={{ fontSize: 14, lineHeight: 1.6 }}>
-                No file to hand? <strong>Use sample data</strong> loads twelve months of real orders
-                (Sep 2010 – Aug 2011, UCI Online Retail II) with everyday column names.
-              </p>
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{ alignSelf: "flex-start", minHeight: 44 }}
-                disabled={busy}
-                onClick={useSample}
-              >
-                Use sample data
-              </button>
-              <p className="muted" style={{ margin: 0 }}>
-                Nothing is uploaded: the file is read and simulated by Python running in this tab
-                (Pyodide). Results are simulations, not measured savings.
+            <section
+              className="card preview-card"
+              style={{ display: "flex", flexDirection: "column", gap: 12 }}
+              aria-labelledby="plan-title"
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                <div>
+                  <h2 id="plan-title">Your warehouse from above</h2>
+                  <p className="sub">Updates as you change step 1</p>
+                </div>
+                <span className="muted">{int(slots)} pick slots</span>
+              </div>
+              <WarehousePreview w={fullWarehouse} />
+              <p className="sub" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
+                Dark bays are the shortest walk from dispatch. Scentra learns which products are
+                busy from your orders and, a few moves each night, keeps them in the dark bays.
               </p>
             </section>
+          )}
+        </div>
+      </div>
+      <div className="actionbar" role="region" aria-label="Run">
+        <ol className="actionbar-steps">
+          <li data-done="true">
+            <strong>Warehouse</strong> {int(slots)} slots
+          </li>
+          <li data-done={report ? "true" : "false"}>
+            <strong>Orders</strong>{" "}
+            {report ? `${int(report.orders)} orders · ${int(report.skus)} products` : "not loaded"}
+          </li>
+          <li data-done={result ? "true" : "false"}>
+            <strong>Results</strong> {result ? "ready" : "not run"}
+          </li>
+        </ol>
+        <div className="actionbar-status" role="status">
+          {stage === "running" ? (
+            <>
+              <span>
+                Replaying{" "}
+                {progress ? POLICY_NAMES[progress.policy as keyof typeof POLICY_NAMES] : "orders"}…{" "}
+                {progressPct}%
+              </span>
+              <span className="bar">
+                <span style={{ width: `${progressPct}%` }} />
+              </span>
+            </>
+          ) : stage === "loading" ? (
+            <span>{status}…</span>
+          ) : result && stage === "done" ? (
+            <span>
+              Scentra walks {Math.abs(result.summary[2].walking_saved_pct).toFixed(1)}%{" "}
+              {result.summary[2].walking_saved_pct >= 0 ? "less" : "more"} than static (simulated)
+            </span>
+          ) : (
+            <span className={blocker ? "muted" : undefined}>{blocker ?? "Ready to run"}</span>
+          )}
+        </div>
+        <div className="actionbar-buttons">
+          {!file ? (
+            <button
+              type="button"
+              className="btn btn-primary btn-large"
+              disabled={busy}
+              onClick={runSample}
+            >
+              Run on sample data
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`btn btn-large ${result ? "" : "btn-primary"}`}
+              disabled={busy || !ready}
+              onClick={() => run()}
+            >
+              {stage === "running" ? "Running…" : result ? "Run again" : "Run simulation"}
+            </button>
+          )}
+          {result && (
+            <a
+              className="btn btn-primary btn-large"
+              href="#next-steps"
+              onClick={(event) => {
+                event.preventDefault();
+                document
+                  .getElementById("next-steps")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+            >
+              What to look at next
+            </a>
           )}
         </div>
       </div>

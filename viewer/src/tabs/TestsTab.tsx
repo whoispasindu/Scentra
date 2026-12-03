@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { loadScenarios, type Scenario, type Scenarios } from "../data";
+import { cancelQueued, rerun, useReruns, type Rerun } from "../lib/reruns";
+
+const LONG_RUNS = new Set(["T1", "T2"]);
 
 const TYPES: Record<Scenario["type"], [string, string, string]> = {
   normal: ["Normal", "#1c5cab", "#e3effc"],
@@ -42,7 +45,131 @@ function Verdict({ passed }: { passed: boolean | null }) {
   );
 }
 
-function Card({ s, large }: { s: Scenario; large?: boolean }) {
+function useTicker(on: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const tick = () => setNow(Date.now());
+    const first = window.setTimeout(tick, 0);
+    const timer = window.setInterval(tick, 1000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
+  }, [on]);
+  return now;
+}
+
+function seedText(seeds: number[]): string {
+  return seeds.length === 1 ? `seed ${seeds[0]}` : `${seeds.length} seeds`;
+}
+
+function RerunBox({
+  s,
+  state,
+  publishedSeeds,
+  onRun,
+}: {
+  s: Scenario;
+  state: Rerun | undefined;
+  publishedSeeds: number[];
+  onRun: () => void;
+}) {
+  const now = useTicker(state?.state === "running");
+  if (!state || state.state === "failed") {
+    return (
+      <div className="rerun">
+        <button type="button" className="btn" onClick={onRun}>
+          {state ? "Try again" : "Run this test"}
+        </button>
+        <span className="muted">
+          {state
+            ? state.message
+            : LONG_RUNS.has(s.id)
+              ? "Long: replays the 96-setting tuning grid, about 7 minutes the first time"
+              : "Replays it in this browser with the same engine"}
+        </span>
+      </div>
+    );
+  }
+  if (state.state === "queued")
+    return (
+      <div className="rerun" role="status">
+        <span className="muted">Queued, waits for the test before it</span>
+      </div>
+    );
+  if (state.state === "running")
+    return (
+      <div className="rerun rerun-running" role="status">
+        <span className="spinner" aria-hidden="true" />
+        <span>
+          Running · {Math.max(0, Math.round((now - state.started) / 1000))} s ·{" "}
+          <span className="muted">{state.message}</span>
+        </span>
+      </div>
+    );
+  const run = state.run;
+  const sameSeeds = run.seeds.join() === publishedSeeds.join();
+  const identical = sameSeeds && run.result === s.result && run.passed === s.passed;
+  return (
+    <div className="rerun rerun-done" role="status">
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+        <strong>Your re-run</strong>
+        <span className="muted">
+          {s.type === "method" ? "seed 1 snapshot" : seedText(run.seeds)} ·{" "}
+          {run.seconds < 0.2
+            ? "reuses replays already made in this browser"
+            : `${run.seconds.toFixed(1)} s in this browser`}
+        </span>
+        <Verdict passed={run.passed} />
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 10 }}>
+        <span className="metric" style={{ fontSize: 22 }}>
+          {run.headline}
+        </span>
+        <span className="sub" style={{ margin: 0 }}>
+          {run.headline_note}
+        </span>
+      </div>
+      {identical ? (
+        <div style={{ color: "var(--good)", fontWeight: 600 }}>
+          ✓ Identical to the published result, word for word
+        </div>
+      ) : (
+        <>
+          <div style={{ color: sameSeeds ? "var(--bad)" : "var(--ink2)", fontWeight: 600 }}>
+            {sameSeeds
+              ? "Differs from the published result"
+              : `Published result uses ${seedText(publishedSeeds)}, so the numbers differ a little`}
+          </div>
+          <div style={{ fontSize: 13 }}>{run.result}</div>
+        </>
+      )}
+      <button
+        type="button"
+        className="btn"
+        onClick={onRun}
+        style={{ alignSelf: "flex-start", minHeight: 34 }}
+      >
+        Run again
+      </button>
+    </div>
+  );
+}
+
+function Card({
+  s,
+  large,
+  state,
+  publishedSeeds,
+  onRun,
+}: {
+  s: Scenario;
+  large?: boolean;
+  state: Rerun | undefined;
+  publishedSeeds: number[];
+  onRun: () => void;
+}) {
   const [label, fg, bg] = TYPES[s.type];
   return (
     <article className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -119,6 +246,7 @@ function Card({ s, large }: { s: Scenario; large?: boolean }) {
           {s.limits}
         </details>
       )}
+      <RerunBox s={s} state={state} publishedSeeds={publishedSeeds} onRun={onRun} />
     </article>
   );
 }
@@ -127,6 +255,8 @@ export default function TestsTab() {
   const [data, setData] = useState<Scenarios | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("all");
+  const [allSeeds, setAllSeeds] = useState(true);
+  const reruns = useReruns();
   useEffect(() => {
     loadScenarios().then(setData, (e: Error) => setError(e.message));
   }, []);
@@ -144,6 +274,25 @@ export default function TestsTab() {
     .map((id) => data.scenarios.find((s) => s.id === id))
     .filter(Boolean) as Scenario[];
   const p = data.planner;
+  const seeds = allSeeds ? data.seeds : data.seeds.slice(0, 1);
+  const runOne = (id: string) => rerun([id], seeds);
+  const quick = data.scenarios.filter((s) => !LONG_RUNS.has(s.id)).map((s) => s.id);
+  const finished = Object.values(reruns).filter((r) => r.state === "done");
+  const matched = data.scenarios.filter((s) => {
+    const r = reruns[s.id];
+    return (
+      r?.state === "done" &&
+      r.run.seeds.join() === data.seeds.join() &&
+      r.run.result === s.result &&
+      r.run.passed === s.passed
+    );
+  }).length;
+  const waiting = Object.values(reruns).some((r) => r.state === "queued");
+  const cardProps = (s: Scenario) => ({
+    state: reruns[s.id],
+    publishedSeeds: data.seeds,
+    onRun: () => runOne(s.id),
+  });
   return (
     <main className="main">
       <section
@@ -190,6 +339,51 @@ export default function TestsTab() {
           </div>
         </div>
       </section>
+      <section className="card rerun-panel" aria-labelledby="rerun-title">
+        <div style={{ flex: "1 1 420px", minWidth: 0 }}>
+          <h2 id="rerun-title" style={{ fontSize: 16 }}>
+            Don't take our word for it: re-run the tests
+          </h2>
+          <p className="sub" style={{ fontSize: 13.5, lineHeight: 1.55 }}>
+            Every test below can be replayed in this browser by the same Python engine (via Pyodide)
+            on the same real orders. With all {data.seeds.length} seeds the result should match the
+            published one word for word. The first run downloads about 30 MB.
+          </p>
+        </div>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+          <span className="seg" role="group" aria-label="Seeds">
+            <button type="button" aria-pressed={allSeeds} onClick={() => setAllSeeds(true)}>
+              All {data.seeds.length} seeds, as published
+            </button>
+            <button type="button" aria-pressed={!allSeeds} onClick={() => setAllSeeds(false)}>
+              Seed {data.seeds[0]} only, faster
+            </button>
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary btn-large"
+            onClick={() => rerun(quick, seeds)}
+          >
+            Re-run {quick.length} tests (about 2 min)
+          </button>
+          {waiting && (
+            <button type="button" className="btn" onClick={cancelQueued}>
+              Stop after the current test
+            </button>
+          )}
+        </div>
+        {finished.length > 0 && (
+          <div style={{ flexBasis: "100%", fontSize: 13.5, fontWeight: 600 }}>
+            {finished.length} re-run{finished.length === 1 ? "" : "s"} finished · {matched}{" "}
+            identical to the published result
+          </div>
+        )}
+        <p className="muted" style={{ flexBasis: "100%", margin: 0 }}>
+          T1 and T2 re-tune the settings on year 1 (96 settings × {data.seeds.length} seeds), so the
+          first takes about 7 minutes; run them from their cards. They share one grid, so the second
+          is quick.
+        </p>
+      </section>
       <section
         aria-labelledby="brief"
         style={{ display: "flex", flexDirection: "column", gap: 10 }}
@@ -200,7 +394,7 @@ export default function TestsTab() {
         <div className="row" style={{ alignItems: "stretch" }}>
           {featured.map((s) => (
             <div key={s.id} style={{ flex: "1 1 520px", minWidth: 0, display: "flex" }}>
-              <Card s={s} large />
+              <Card s={s} large {...cardProps(s)} />
             </div>
           ))}
         </div>
@@ -240,7 +434,7 @@ export default function TestsTab() {
           }}
         >
           {shown.map((s) => (
-            <Card key={s.id} s={s} />
+            <Card key={s.id} s={s} {...cardProps(s)} />
           ))}
         </div>
       </section>

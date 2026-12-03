@@ -490,6 +490,281 @@ a {
   font-size: 13px;
 }
 
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.btn-large {
+  min-height: 46px;
+  padding: 0 18px;
+  font-size: 14.5px;
+}
+
+.tab-num {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #ecebe7;
+  color: var(--ink2);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.tabs a[aria-current="page"] .tab-num {
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.quickstart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  border-color: var(--accent-line);
+  background: linear-gradient(90deg, var(--accent-bg), #ffffff 70%);
+}
+
+.quickstart h1 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.quickstart .sub {
+  font-size: 14px;
+  line-height: 1.55;
+  max-width: 680px;
+}
+
+.quickstart-actions {
+  flex: 0 1 460px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.quickstart-actions .muted {
+  flex-basis: 100%;
+}
+
+.preview-card {
+  position: sticky;
+  top: 76px;
+}
+
+.actionbar {
+  position: sticky;
+  bottom: 10px;
+  z-index: 8;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 10px 12px 10px 16px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(20, 23, 28, 0.12);
+}
+
+.actionbar-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--ink2);
+}
+
+.actionbar-steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.actionbar-steps li::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid #c9c8c2;
+}
+
+.actionbar-steps li[data-done="true"]::before {
+  border-color: var(--good);
+  background: var(--good);
+}
+
+.actionbar-steps strong {
+  color: var(--ink);
+}
+
+.actionbar-status {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.actionbar-status .bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: #ecebe7;
+}
+
+.actionbar-status .bar span {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+.actionbar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.next-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+}
+
+.next-steps a {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  height: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.next-steps a:hover {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.next-arrow {
+  margin-left: auto;
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.tourbar {
+  width: 100%;
+  max-width: 1640px;
+  margin: 14px auto 0;
+  padding: 0 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  font-size: 13.5px;
+}
+
+.tourbar > div:first-of-type {
+  line-height: 1.5;
+}
+
+.tourbar-hint {
+  display: block;
+  color: var(--ink2);
+}
+
+.tourbar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.rerun {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13px;
+}
+
+.rerun-done {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 12px 14px;
+  border: 1px solid var(--accent-line);
+  border-radius: 10px;
+  background: var(--accent-bg);
+}
+
+.rerun-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  border-color: var(--accent-line);
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent-line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 900px) {
+  .preview-card {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .header {
+    position: static;
+  }
+  .actionbar {
+    bottom: 6px;
+    padding: 8px 10px;
+  }
+  .actionbar-steps {
+    display: none;
+  }
+  .actionbar-status {
+    flex-basis: 140px;
+    font-size: 12.5px;
+  }
+}
+
 @media print {
   .header,
   .timeline,

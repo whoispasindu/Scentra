@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Brand from "./components/Brand";
 import Timeline from "./components/Timeline";
+import TourBar from "./components/TourBar";
 import { loadIndex, type Index } from "./data";
 import { isPeak, longDate } from "./lib/format";
 import { href, TABS, useRoute, type TabId } from "./route";
@@ -76,7 +77,7 @@ export default function App() {
         <div className="spacer" />
         <span className="chip chip-outline">Data: real orders · UCI Online Retail II</span>
         <nav className="tabs" aria-label="Views">
-          {TABS.map((tab) => (
+          {TABS.map((tab, i) => (
             <a
               key={tab.id}
               href={href({ tab: tab.id, day: route.day })}
@@ -86,6 +87,9 @@ export default function App() {
                 navigate({ tab: tab.id, day: route.day });
               }}
             >
+              <span className="tab-num" aria-hidden="true">
+                {i + 1}
+              </span>
               {tab.label}
             </a>
           ))}
@@ -95,6 +99,9 @@ export default function App() {
         <main className="main">
           <div className="error">Could not load the precomputed results: {error}</div>
         </main>
+      )}
+      {index && route.tab !== "run" && (
+        <TourBar tab={route.tab} go={(tab) => navigate({ tab, day: route.day })} />
       )}
       {index && (
         <>

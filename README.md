@@ -10,14 +10,16 @@ Open the hosted link: _added here after deployment_.
 
 Everything runs in your browser. The Run tab loads our Python engine through Pyodide, so your order file never leaves your computer. The first run needs an internet connection to download Pyodide with numpy and pandas (about 25 MB, then cached).
 
+The quickest check: press **Run on sample data**. In about a minute you get static vs quarterly vs Scentra on twelve months of real orders. Then follow **What to look at next**: the tabs are numbered 1 to 6, and each one opens with a short guide and a Next button.
+
 | Tab | What it shows |
 | --- | --- |
-| Run | Describe your warehouse, load your own order file (CSV, TSV, XLSX or .gz) or click **Use sample data**, match the columns, check the data, and run static vs quarterly vs Scentra. Download tonight's move list as CSV or JSON. |
-| 3D | Two warehouses side by side, static and Scentra, coloured by trail strength. Play through the year, orbit, zoom, hover a slot. |
-| Top-down | One real order from the chosen day, routed on both layouts. |
-| Move plan | Tonight's swaps with arrows on the map, the checks they pass, and a demo approve and scan workflow. |
-| What-if | Change moves per night (K), fade rate (rho) and threshold (theta) and see walking, moves and net labour hours. |
-| Tests | Every scenario: input, baseline, result, metric and pass or fail. The two required scenarios come first. |
+| 1 Run | Describe your warehouse (a scale plan updates as you type), load your own order file (CSV, TSV, XLSX or .gz) or the sample, match the columns, check the data, and run static vs quarterly vs Scentra. Download tonight's move list as CSV or JSON. |
+| 2 3D | Two warehouses, static above Scentra, coloured by trail strength. Play through the year, orbit, zoom, hover a slot. |
+| 3 Top-down | One real order from the chosen day, routed on both layouts. |
+| 4 Move plan | Tonight's swaps with arrows on the map, the checks they pass, and a demo approve and scan workflow. |
+| 5 What-if | Change moves per night (K), fade rate (rho) and threshold (theta) and see walking, moves and net labour hours. |
+| 6 Tests | Every scenario: input, baseline, result, metric and pass or fail. The two required scenarios come first. Press **Run this test** (or re-run all nine quick ones, about 2 minutes) to replay it in your browser with the same engine, data and seeds; the page says whether your result is identical to the published one. |
 
 ### Bring your own warehouse
 

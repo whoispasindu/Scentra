@@ -54,4 +54,5 @@ def test_engine_bundle_holds_the_browser_modules(tmp_path):
     bundle = export.write_engine_bundle(tmp_path / "data")
     names = zipfile.ZipFile(bundle).namelist()
     assert "scentra/browser.py" in names and "scentra/twin.py" in names
-    assert "scentra/cli.py" not in names
+    assert "scentra/scenarios.py" in names and "experiments/scenarios.yaml" in names
+    assert "scentra/cli.py" not in names and "scentra/data.py" not in names

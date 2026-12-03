@@ -1,6 +1,7 @@
 import json
 
 from scentra import browser
+from scentra.workload import build_workload
 
 
 def test_browser_entry_points_round_trip(tmp_path, small_lines):
@@ -35,3 +36,18 @@ def test_inspect_survives_blank_cells(tmp_path):
     path.write_text("Order,SKU,Date,Name\n1,A,2025-01-01,\n2,B,2025-01-02,Mug\n")
     found = json.loads(browser.inspect_file(str(path), "blank.csv"))
     assert found["preview"][0][3] == ""
+
+
+def test_scenario_reruns_in_the_browser_entry_point(tmp_path, small_lines):
+    path = tmp_path / "workload.npz"
+    build_workload(small_lines, "2024-03-01").save(path)
+    messages = []
+    found = json.loads(browser.run_scenario(str(path), str(path), "N1", "[1]", messages.append))
+    assert found["id"] == "N1" and found["seeds"] == [1]
+    assert found["headline"].endswith("%") and isinstance(found["passed"], bool)
+    assert len(messages) == 3
+    again = json.loads(browser.run_scenario(str(path), str(path), "X2", "[1]", messages.append))
+    assert (
+        again["values"]["clean_metres_per_order"] == found["values"]["scentra"]["metres_per_order"]
+    )
+    assert len(messages) == 3 + 4

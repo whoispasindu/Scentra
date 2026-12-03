@@ -2,15 +2,18 @@
 
 import json
 import math
+import time
 from pathlib import Path
 
-from scentra import config
+from scentra import config, scenarios
 from scentra.custom import StressOptions, run_custom
 from scentra.layout import Warehouse
 from scentra.orders import CleaningRules, ColumnMap, guess_columns, load_orders, read_table
+from scentra.workload import Workload
 
 _tables: dict[str, object] = {}
 _lines: dict[str, object] = {}
+_contexts: dict[tuple[int, ...], scenarios.Context] = {}
 
 
 def _finite(value):
@@ -95,3 +98,34 @@ def run(path: str, filename: str, mapping_json: str, dayfirst: bool, settings_js
     payload["move_list_csv"] = result.move_list_csv()
     payload["orders_tested"] = result.results["static"].orders
     return _json(payload)
+
+
+def run_scenario(
+    workload_path: str, validation_path: str, scenario_id: str, seeds_json: str, progress
+) -> str:
+    """Re-run one scenario from experiments/scenarios.yaml on the replay data, here and now.
+
+    Runs already made for the same seeds are reused, as in `python -m scentra scenarios`."""
+    plan = scenarios.load_scenarios()
+    spec = next((s for s in plan["scenarios"] if s["id"] == scenario_id), None)
+    if spec is None:
+        raise KeyError(f"unknown scenario {scenario_id}")
+    seeds = tuple(int(s) for s in json.loads(seeds_json))
+    if seeds not in _contexts:
+        _contexts.clear()
+        _contexts[seeds] = scenarios.Context(
+            Workload.load(Path(workload_path)),
+            list(seeds),
+            plan["minutes_per_move"],
+            params=config.PlannerParams(**plan["planner"]),
+            round1_params=config.PlannerParams(**plan["round1_planner"]),
+            validation=Workload.load(Path(validation_path)),
+        )
+    ctx = _contexts[seeds]
+    ctx.progress = lambda message: progress(message)
+    started = time.perf_counter()
+    found = scenarios.KINDS[spec["kind"]](ctx, spec)
+    found["headline"], found["headline_note"] = scenarios.headline(spec["kind"], found["values"])
+    found["seeds"] = list(seeds)
+    found["seconds"] = round(time.perf_counter() - started, 1)
+    return _json(found)
