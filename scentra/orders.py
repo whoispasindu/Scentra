@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pandas as pd
 
+GZIP_MAGIC = b"\x1f\x8b"
 FIELDS = ("order_id", "sku", "date", "quantity", "price", "name")
 REQUIRED_FIELDS = ("order_id", "sku", "date")
 SYNONYMS = {
@@ -167,7 +168,9 @@ def read_table(source: Path | bytes, filename: str, sheet: str | int | None = 0)
     """Read a CSV, TSV or Excel upload (optionally gzipped) into a table of raw columns."""
     if filename.lower().endswith(".gz"):
         raw_bytes = source if isinstance(source, bytes) else Path(source).read_bytes()
-        return read_table(gzip.decompress(raw_bytes), filename[:-3], sheet)
+        if raw_bytes[:2] == GZIP_MAGIC:
+            raw_bytes = gzip.decompress(raw_bytes)
+        return read_table(raw_bytes, filename[:-3], sheet)
     suffix = Path(filename).suffix.lower()
     if suffix in (".xlsx", ".xlsm", ".xls"):
         handle = io.BytesIO(source) if isinstance(source, bytes) else source

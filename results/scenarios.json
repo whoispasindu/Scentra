@@ -45,7 +45,9 @@
      "moves": 3040.4,
      "net_labour_hours": 292.36364444444445
     }
-   }
+   },
+   "headline": "\u221224.3%",
+   "headline_note": "walking per order vs static"
   },
   {
    "id": "N2",
@@ -65,7 +67,9 @@
      "scentra": 332.20293276543964
     },
     "walking_reduction_pct": 27.239291222415517
-   }
+   },
+   "headline": "\u221227.2%",
+   "headline_note": "peak walking vs static"
   },
   {
    "id": "X1",
@@ -97,7 +101,9 @@
      "moves": 3041.4,
      "net_labour_hours": 445.06759999999997
     }
-   }
+   },
+   "headline": "\u221223.9%",
+   "headline_note": "walking vs static, net +445 h"
   },
   {
    "id": "X2",
@@ -129,7 +135,9 @@
      "metres_per_order": 310.11185353765234,
      "degradation_pct": 0.4054520061664624
     }
-   }
+   },
+   "headline": "+1.1%",
+   "headline_note": "worst case vs clean scans"
   },
   {
    "id": "X3",
@@ -167,7 +175,9 @@
      "emergency_moves": 160.0,
      "blocked_picks": 0
     }
-   }
+   },
+   "headline": "0",
+   "headline_note": "picks from the blocked slots"
   },
   {
    "id": "X4",
@@ -196,7 +206,9 @@
      "new_line_dispatch_cost": 14.3161003843089,
      "orders_with_new": 12869.0
     }
-   }
+   },
+   "headline": "356 m",
+   "headline_note": "vs static 498 m per order with a new product"
   },
   {
    "id": "X5",
@@ -219,7 +231,9 @@
      6,
      7
     ]
-   }
+   },
+   "headline": "6-7 days",
+   "headline_note": "to reach the best 10% of slots"
   },
   {
    "id": "C1",
@@ -266,7 +280,9 @@
       "violations": 0
      }
     }
-   }
+   },
+   "headline": "0",
+   "headline_note": "rule violations across all policies"
   },
   {
    "id": "T1",
@@ -308,7 +324,9 @@
      "metres_per_order": 352.20196834066667,
      "moves": 496.8
     }
-   }
+   },
+   "headline": "+142 h",
+   "headline_note": "lowest net labour across 2-20 min per move"
   },
   {
    "id": "T2",
@@ -344,7 +362,9 @@
      "moves": 2824.0,
      "net_labour_hours": 256.080400000001
     }
-   }
+   },
+   "headline": "+292 h",
+   "headline_note": "net out-of-sample, vs +256 h for the Round 1 in-sample settings"
   },
   {
    "id": "G1",
@@ -468,7 +488,9 @@
      }
     },
     "note": "Trails are frozen, so this isolates the planner. With one cost per slot the exact optimum puts the hottest product in the cheapest slot."
-   }
+   },
+   "headline": "1.3%",
+   "headline_note": "above the exact optimum after 25 nights"
   }
  ]
 }

@@ -34,7 +34,7 @@ def route_distances(
     if n_orders == 0:
         return np.zeros(0)
     geometry = warehouse.geometry
-    lengths = np.diff(np.append(order_starts, len(slots)))
+    lengths = np.diff(np.append(order_starts, len(slots))).astype(np.intp)
     order_of_pick = np.repeat(np.arange(n_orders), lengths)
     pick_aisle = geometry.aisle[slots]
     keys = np.unique(order_of_pick * warehouse.aisles + pick_aisle)

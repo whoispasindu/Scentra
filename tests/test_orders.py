@@ -101,3 +101,11 @@ def test_warnings_flag_short_histories():
     _, report = orders.load_orders(table, orders.ColumnMap("o", "s", "d"))
     assert any("picking days" in w for w in report.warnings)
     assert np.isclose(report.rows_kept, 1)
+
+
+def test_read_table_accepts_gz_names_whether_or_not_the_bytes_are_compressed():
+    import gzip
+
+    text = b"Order,SKU,Date\n1,A,2025-01-01\n"
+    assert len(orders.read_table(gzip.compress(text), "orders.csv.gz")) == 1
+    assert len(orders.read_table(text, "orders.csv.gz")) == 1

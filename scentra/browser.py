@@ -1,6 +1,7 @@
 """Entry points the web app calls through Pyodide. Arguments and results are JSON strings."""
 
 import json
+import math
 from pathlib import Path
 
 from scentra import config
@@ -10,6 +11,20 @@ from scentra.orders import CleaningRules, ColumnMap, guess_columns, load_orders,
 
 _tables: dict[str, object] = {}
 _lines: dict[str, object] = {}
+
+
+def _finite(value):
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_finite(v) for v in value]
+    return value
+
+
+def _json(value) -> str:
+    return json.dumps(_finite(value), allow_nan=False)
 
 
 def _table(path: str, filename: str):
@@ -24,8 +39,8 @@ def inspect_file(path: str, filename: str) -> str:
     """Headers, a guessed column mapping and the first rows of an uploaded file."""
     table = _table(path, filename)
     headers = [str(h) for h in table.columns]
-    preview = table.head(5).astype(str).values.tolist()
-    return json.dumps(
+    preview = table.head(5).fillna("").astype(str).values.tolist()
+    return _json(
         {
             "headers": headers,
             "guess": guess_columns(headers),
@@ -54,7 +69,7 @@ def check(path: str, filename: str, mapping_json: str, dayfirst: bool) -> str:
     """Check report plus the list of picking days, for the learn/test split control."""
     lines, report = _load(path, filename, json.loads(mapping_json), dayfirst)
     days = sorted(lines["day"].dt.strftime("%Y-%m-%d").unique().tolist()) if len(lines) else []
-    return json.dumps({"report": report.to_dict(), "days": days})
+    return _json({"report": report.to_dict(), "days": days})
 
 
 def run(path: str, filename: str, mapping_json: str, dayfirst: bool, settings_json: str, progress):
@@ -79,4 +94,4 @@ def run(path: str, filename: str, mapping_json: str, dayfirst: bool, settings_js
     payload["report"] = report.to_dict()
     payload["move_list_csv"] = result.move_list_csv()
     payload["orders_tested"] = result.results["static"].orders
-    return json.dumps(payload)
+    return _json(payload)

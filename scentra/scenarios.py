@@ -609,6 +609,64 @@ KINDS: dict[str, Callable[[Context, dict], dict]] = {
 }
 
 
+MINUS = "−"
+
+
+def signed_pct(value: float) -> str:
+    return f"{MINUS if value < 0 else '+'}{abs(value):.1f}%"
+
+
+def headline(kind: str, values: dict) -> tuple[str, str]:
+    """The one number a reader should take away from a scenario, and what it measures."""
+    if kind == "full_year":
+        return signed_pct(
+            -values["scentra"]["walking_reduction_pct"]
+        ), "walking per order vs static"
+    if kind == "peak":
+        return signed_pct(-values["walking_reduction_pct"]), "peak walking vs static"
+    if kind == "extra_orders":
+        scentra = values["scentra"]
+        return (
+            signed_pct(-scentra["walking_reduction_pct"]),
+            f"walking vs static, net {scentra['net_labour_hours']:+,.0f} h",
+        )
+    if kind == "missing_scans":
+        worst = max(v["degradation_pct"] for v in values.values() if isinstance(v, dict))
+        return signed_pct(worst), "worst case vs clean scans"
+    if kind == "blocked_area":
+        return f"{sum(v['blocked_picks'] for v in values.values())}", "picks from the blocked slots"
+    if kind == "new_products":
+        return (
+            f"{values['scentra']['metres_per_order_with_new']:.0f} m",
+            f"vs static {values['static']['metres_per_order_with_new']:.0f} m per order with a "
+            "new product",
+        )
+    if kind == "surge":
+        days = values["days_needed"]
+        if any(d is None for d in days):
+            return "not reached", "best 10% of slots within the surge"
+        span = f"{min(days)}" if min(days) == max(days) else f"{min(days)}-{max(days)}"
+        return f"{span} days", "to reach the best 10% of slots"
+    if kind == "constraints":
+        return f"{sum(values['violations'].values())}", "rule violations across all policies"
+    if kind == "move_cost":
+        lowest = min(v["net"] for v in values.values())
+        return f"{lowest:+,.0f} h", "lowest net labour across 2-20 min per move"
+    if kind == "out_of_sample":
+        return (
+            f"{values['out_of_sample']['net_labour_hours']:+,.0f} h",
+            f"net out-of-sample, vs {values['round1_in_sample']['net_labour_hours']:+,.0f} h "
+            "for the Round 1 in-sample settings",
+        )
+    if kind == "gap":
+        main = values["runs"]["theta=0.5"]
+        return (
+            f"{main['final_gap_pct']:.1f}%",
+            f"above the exact optimum after {main['nights_until_no_moves']} nights",
+        )
+    return "", ""
+
+
 def verdict(passed: bool | None) -> str:
     return "INFO" if passed is None else ("PASS" if passed else "FAIL")
 
@@ -643,6 +701,7 @@ def run_scenarios(
             continue
         progress(f"{spec['id']} {spec['title']} ...")
         result = kinds[spec["kind"]](ctx, spec)
+        result["headline"], result["headline_note"] = headline(spec["kind"], result["values"])
         progress(f"{spec['id']} {verdict(result['passed'])}: {result['result']}")
         records.append(result)
     return {

@@ -28,3 +28,10 @@ def test_browser_entry_points_round_trip(tmp_path, small_lines):
     assert result["move_list_csv"].startswith("order,sku")
     assert any("orders re-sampled" in w for w in result["warnings"])
     assert calls and calls[-1][1] == calls[-1][2]
+
+
+def test_inspect_survives_blank_cells(tmp_path):
+    path = tmp_path / "blank.csv"
+    path.write_text("Order,SKU,Date,Name\n1,A,2025-01-01,\n2,B,2025-01-02,Mug\n")
+    found = json.loads(browser.inspect_file(str(path), "blank.csv"))
+    assert found["preview"][0][3] == ""
