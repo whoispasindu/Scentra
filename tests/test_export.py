@@ -46,6 +46,15 @@ def test_export_writes_index_and_one_file_per_day(tmp_path, small_lines, monkeyp
     assert sum(m["cost"] for m in day["moves"]) <= 10
     route = day["route_order"]
     assert route["static"]["metres"] > 0 and route["trail"]["path"][0] == route["trail"]["path"][-1]
+    listed = json.loads((tmp_path / "orders" / files[-1].name).read_text())
+    assert listed["date"] == day["date"] and "day_orders" not in day
+    assert len(listed["orders"]) == day["orders"]
+    first = listed["orders"][0]
+    assert len(first["items"]) == len(first["static"]) == len(first["trail"]) > 0
+    assert max(o["static_m"] for o in listed["orders"]) > 0
+    assert {o["id"] for o in listed["orders"]} >= {route["id"]}
+    items = json.loads((tmp_path / "orders" / "items.json").read_text())
+    assert len(items) == workload.n_skus and max(first["items"]) < len(items)
     assert len(index["whatif"]["grid"]) == 2
     assert index["simulated"] is True
 

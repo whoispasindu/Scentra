@@ -1,3 +1,5 @@
+import type { DayOrders } from "./replay/script";
+
 export interface WarehouseMeta {
   aisles: number;
   bays: number;
@@ -144,3 +146,5 @@ function getJson<T>(path: string): Promise<T> {
 export const loadIndex = () => getJson<Index>("index.json");
 export const loadDay = (date: string) => getJson<Day>(`days/${date}.json`);
 export const loadScenarios = () => getJson<Scenarios>("scenarios.json");
+export const loadOrders = (date: string) => getJson<DayOrders>(`orders/${date}.json`);
+export const loadItems = () => getJson<[string, string][]>("orders/items.json");

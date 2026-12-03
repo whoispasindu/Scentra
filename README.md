@@ -15,11 +15,23 @@ The site opens on a short animated explainer of how Scentra works, with the head
 | Tab | What it shows |
 | --- | --- |
 | 1 Run | Describe your warehouse (a scale plan updates as you type), load your own order file (CSV, TSV, XLSX or .gz) or the sample, match the columns, check the data, and run static vs quarterly vs Scentra. Download tonight's move list as CSV or JSON. |
-| 2 3D | Two warehouses, static above Scentra, coloured by trail strength. Play through the year, orbit, zoom, hover a slot. |
+| 2 3D | Two warehouses, static beside Scentra, coloured by trail strength. Press play to watch the year (see below). Orbit, zoom, hover a slot, or press ⤢ for full screen. |
 | 3 Top-down | One real order from the chosen day, routed on both layouts. |
 | 4 Move plan | Tonight's swaps with arrows on the map, the checks they pass, and a demo approve and scan workflow. |
 | 5 What-if | Change moves per night (K), fade rate (rho) and threshold (theta) and see walking, moves and net labour hours. |
 | 6 Tests | Every scenario: input, baseline, result, metric and pass or fail. The two required scenarios come first. Press **Run this test** (or re-run all nine quick ones, about 2 minutes) to replay it in your browser with the same engine, data and seeds; the page says whether your result is identical to the published one. |
+
+### The 3D replay
+
+With the speed set to **Watch each order** (the default on the 3D tab), every day plays in three parts:
+
+1. **Day.** A picker walks each of the first orders of the day in both warehouses at once, at the same speed (100 times real walking speed). Slots light up as they are picked, and the shorter walk finishes first. The panel below names the order, shows metres walked in each layout and ticks off every item as it is picked. You choose how many orders a day are walked in full (1, 3 or 10).
+2. **Rest of the day.** The remaining orders fast-forward as flashes, one per pick, with a running total of metres walked in each layout.
+3. **Night.** Tonight's moves fly to their new slots: orange for the busy product moving toward dispatch, grey for the one it swaps with. The static layout never moves.
+
+Then the next day starts. Faster speeds (1, 4 or 10 days a second) fade the colours from one day to the next; at 1 day a second, each day still flashes its picks and moves. When paused, **Watch one order** replays any order of the day, and **Tonight's moves** replays the night. **Full screen** shows one or both warehouses large, with the order panel beside them and its own timeline.
+
+Routes and metres come from the engine's own S-shape routing on the replayed layouts, for every order of every test day (`viewer/public/data/orders/`).
 
 ### Bring your own warehouse
 

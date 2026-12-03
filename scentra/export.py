@@ -13,7 +13,7 @@ from scentra.layout import DEFAULT_WAREHOUSE, Warehouse, occupancy
 from scentra.routing import route_path
 from scentra.runner import RunSpec
 from scentra.twin import DayRecord, Twin
-from scentra.workload import Workload
+from scentra.workload import PickDay, Workload
 
 BIN_EDGES = (2, 10, 37, 98, 200)
 WHATIF_BUDGETS = (2, 5, 10, 20, 40, 80)
@@ -76,6 +76,38 @@ def representative_order(static_metres: np.ndarray, trail_metres: np.ndarray, si
     eligible = np.nonzero((sizes >= ROUTE_LINES[0]) & (sizes <= ROUTE_LINES[1]))[0]
     pool = eligible if len(eligible) else np.arange(len(sizes))
     return int(pool[np.argmin(np.abs(saving[pool] - day_saving))]), float(day_saving)
+
+
+def day_orders(
+    day: PickDay,
+    static_layout: np.ndarray,
+    trail_layout: np.ndarray,
+    static_metres: np.ndarray,
+    trail_metres: np.ndarray,
+) -> list[dict]:
+    """Every order of the day: item numbers, slots in both layouts and metres walked."""
+    orders = []
+    for index in range(day.n_orders):
+        lines = day.order_skus(index)
+        orders.append(
+            {
+                "id": str(day.order_ids[index]),
+                "static_m": round(float(static_metres[index]), 1),
+                "trail_m": round(float(trail_metres[index]), 1),
+                "items": lines.tolist(),
+                "static": static_layout[lines].tolist(),
+                "trail": trail_layout[lines].tolist(),
+            }
+        )
+    return orders
+
+
+def write_items(workload: Workload, out: Path) -> Path:
+    """Code and name of every item, indexed by the item numbers in the order lists."""
+    target = out / "orders" / "items.json"
+    items = [[str(c), str(n)] for c, n in zip(workload.sku_codes, workload.sku_names, strict=True)]
+    target.write_text(json.dumps(items, separators=(",", ":")))
+    return target
 
 
 class DayExporter:
@@ -169,8 +201,12 @@ class DayExporter:
                 ),
             },
         }
+        listed = day_orders(day, static_layout, record.slot_of_at_pick, static_metres, trail_metres)
         (self.out / "days" / f"{day.date}.json").write_text(
             json.dumps(payload, separators=(",", ":"))
+        )
+        (self.out / "orders" / f"{day.date}.json").write_text(
+            json.dumps({"date": day.date, "orders": listed}, separators=(",", ":"))
         )
 
 
@@ -265,11 +301,12 @@ def export_viewer(
     warehouse: Warehouse = DEFAULT_WAREHOUSE,
     progress: Callable[[str], None] = lambda message: None,
 ) -> dict:
-    """Write index.json and one file per picking day for the web app."""
-    days_dir = out / "days"
-    if days_dir.exists():
-        shutil.rmtree(days_dir)
-    days_dir.mkdir(parents=True)
+    """Write index.json, one file per picking day and one list of that day's orders."""
+    for folder in (out / "days", out / "orders"):
+        if folder.exists():
+            shutil.rmtree(folder)
+        folder.mkdir(parents=True)
+    write_items(workload, out)
     exporter = DayExporter(workload, warehouse, out, minutes_per_move)
     progress("replaying static layout")
     static = Twin(workload, policies.STATIC, seeds[0], warehouse=warehouse).run(

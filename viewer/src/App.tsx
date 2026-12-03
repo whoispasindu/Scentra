@@ -4,6 +4,7 @@ import Nav from "./components/Nav";
 import RunDock from "./components/RunDock";
 import Tips from "./components/Tips";
 import { showTips } from "./lib/tips";
+import { setPlayback, useDayTicker } from "./replay/playback";
 import Timeline from "./components/Timeline";
 import TourBar from "./components/TourBar";
 import { loadIndex, type Index } from "./data";
@@ -43,6 +44,16 @@ export default function App() {
     (i: number) => navigate({ tab: route.tab, day: dates[i] }),
     [navigate, route.tab, dates],
   );
+
+  const watchable = route.tab === "3d";
+  useDayTicker(dayIndex, dates.length - 1, setDay, watchable, isDayTab);
+  useEffect(() => {
+    if (!isDayTab) setPlayback({ playing: false });
+  }, [isDayTab]);
+  const nextDay = useCallback(() => {
+    if (dayIndex >= dates.length - 1) setPlayback({ playing: false });
+    else setDay(dayIndex + 1);
+  }, [dayIndex, dates.length, setDay]);
 
   const go = useCallback((tab: TabId) => navigate({ tab, day: route.day }), [navigate, route.day]);
 
@@ -106,7 +117,13 @@ export default function App() {
           {route.tab === "run" && <RunTab index={index} />}
           {route.tab === "3d" && day && (
             <Suspense fallback={<main className="main muted">Loading the 3D view…</main>}>
-              <ThreeDTab index={index} date={day} />
+              <ThreeDTab
+                index={index}
+                date={day}
+                dayIndex={dayIndex}
+                onDay={setDay}
+                onNextDay={nextDay}
+              />
             </Suspense>
           )}
           {route.tab === "top-down" && day && <TopDownTab index={index} date={day} />}
@@ -114,7 +131,7 @@ export default function App() {
           {route.tab === "what-if" && <WhatIfTab index={index} />}
           {route.tab === "tests" && <TestsTab />}
           {isDayTab && dates.length > 0 && (
-            <Timeline dates={dates} index={dayIndex} onChange={setDay} />
+            <Timeline dates={dates} index={dayIndex} onChange={setDay} watchable={watchable} />
           )}
         </>
       )}

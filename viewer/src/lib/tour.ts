@@ -20,8 +20,8 @@ export const TOUR: TourStep[] = [
     tab: "3d",
     title: "Watch the layout heal",
     why: "A year of real orders, day by day.",
-    hint: "Press play at the bottom. Darker blue = busier product.",
-    more: "The top warehouse keeps its layout all year. The bottom one is Scentra: each night it pulls a few busy products towards dispatch. Drag to rotate, scroll to zoom, hover a slot to see what is in it.",
+    hint: "Press play at the bottom: pickers walk real orders, then cartons move at night.",
+    more: "The left warehouse keeps its layout all year. The right one is Scentra: each night it pulls a few busy products towards dispatch. With Watch each order, both pickers walk the same real orders at the same speed, so the shorter walk finishes first; the rest of the day fast-forwards as flashes, then tonight's moves fly to their new slots. Darker blue means a busier product. Drag to rotate, scroll to zoom, hover a slot to see what is in it, and press ⤢ for full screen.",
   },
   {
     tab: "top-down",

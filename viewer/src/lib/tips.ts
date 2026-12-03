@@ -76,12 +76,17 @@ export const TIPS: Record<PageId, Tip[]> = {
     {
       target: "3d-scentra",
       title: "Scentra",
-      text: "Busy products drift towards dispatch, a few moves each night. Drag to rotate.",
+      text: "Busy products drift towards dispatch, a few moves each night. Drag to rotate; ⤢ opens it full screen.",
+    },
+    {
+      target: "3d-replay",
+      title: "What is happening now",
+      text: "The order being picked, metres walked in each layout and every item as it is picked. At night, tonight's moves.",
     },
     {
       target: "timeline",
       title: "Play the year",
-      text: "Press play to watch both warehouses change day by day.",
+      text: "Press play. Watch each order walks real orders in both warehouses, then shows the night's moves.",
     },
     NEXT,
   ],

@@ -1,27 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { monthName } from "../lib/format";
+import { effectiveSpeed, setPlayback, SPEEDS, usePlayback, type Speed } from "../replay/playback";
 
 interface Props {
   dates: string[];
   index: number;
   onChange: (index: number) => void;
+  watchable?: boolean;
+  className?: string;
 }
 
-const SPEEDS = [1, 4, 10];
-
-export default function Timeline({ dates, index, onChange }: Props) {
-  const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(1);
+export default function Timeline({
+  dates,
+  index,
+  onChange,
+  watchable = false,
+  className = "",
+}: Props) {
+  const { playing, speed } = usePlayback();
+  const pace = effectiveSpeed(speed, watchable);
   const last = dates.length - 1;
-
-  useEffect(() => {
-    if (!playing) return;
-    const timer = window.setInterval(() => {
-      onChange(index >= last ? last : index + 1);
-      if (index >= last) setPlaying(false);
-    }, 1000 / speed);
-    return () => window.clearInterval(timer);
-  }, [playing, speed, index, last, onChange]);
 
   const ticks = useMemo(() => {
     const seen = new Set<string>();
@@ -43,14 +41,14 @@ export default function Timeline({ dates, index, onChange }: Props) {
   }, [dates, last]);
 
   return (
-    <footer className="timeline no-print" data-tip="timeline">
+    <footer className={`timeline no-print ${className}`} data-tip="timeline">
       <button
         type="button"
         className="play"
         aria-label={playing ? "Pause" : "Play the test year"}
         onClick={() => {
           if (index >= last) onChange(0);
-          setPlaying(!playing);
+          setPlayback({ playing: !playing });
         }}
       >
         {playing ? (
@@ -73,7 +71,7 @@ export default function Timeline({ dates, index, onChange }: Props) {
           aria-label="Picking day"
           aria-valuetext={dates[index]}
           onChange={(event) => {
-            setPlaying(false);
+            setPlayback({ playing: false });
             onChange(Number(event.target.value));
           }}
         />
@@ -94,13 +92,17 @@ export default function Timeline({ dates, index, onChange }: Props) {
       <label className="muted" style={{ display: "flex", alignItems: "center", gap: 8 }}>
         Day {index + 1} of {dates.length}
         <select
-          value={speed}
-          onChange={(event) => setSpeed(Number(event.target.value))}
+          value={String(pace)}
+          aria-label="Playback speed"
+          onChange={(event) => {
+            const v = event.target.value;
+            setPlayback({ speed: (v === "watch" ? "watch" : Number(v)) as Speed });
+          }}
           style={{ minHeight: 32, borderRadius: 6, border: "1px solid #d6d5cf" }}
         >
-          {SPEEDS.map((s) => (
-            <option key={s} value={s}>
-              {s} day{s > 1 ? "s" : ""} / sec
+          {SPEEDS.filter((s) => watchable || !s.watchOnly).map((s) => (
+            <option key={s.value} value={String(s.value)}>
+              {s.text}
             </option>
           ))}
         </select>
