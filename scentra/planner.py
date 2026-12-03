@@ -3,12 +3,12 @@ from dataclasses import dataclass
 import numpy as np
 
 from scentra import config
-from scentra.layout import SLOT_COST, SLOT_ORDER, occupancy
+from scentra.layout import DEFAULT_WAREHOUSE, Warehouse, occupancy
 
 
 @dataclass(frozen=True)
 class Move:
-    """One tonight's swap: sku takes target_slot, the partner (if any) takes the old slot."""
+    """One of tonight's moves: sku takes to_slot; the partner, if any, takes from_slot."""
 
     sku: int
     from_slot: int
@@ -18,28 +18,39 @@ class Move:
 
 
 def propose_targets(
-    slot_of: np.ndarray, trail: np.ndarray, occupant: np.ndarray, theta: float
+    slot_of: np.ndarray,
+    trail: np.ndarray,
+    occupant: np.ndarray,
+    theta: float,
+    warehouse: Warehouse = DEFAULT_WAREHOUSE,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Rank candidate moves by benefit; returns candidates, targets, slot values and order."""
+    geometry = warehouse.geometry
     slot_value = np.where(occupant >= 0, trail[np.maximum(occupant, 0)], 0.0)
-    running_minimum = np.minimum.accumulate(slot_value[SLOT_ORDER])
+    running_minimum = np.minimum.accumulate(slot_value[geometry.order])
     candidates = np.nonzero((slot_of >= 0) & (trail > config.TRAIL_FLOOR))[0]
     threshold = trail[candidates] / (1 + theta)
     position = np.searchsorted(-running_minimum, -threshold, side="right")
-    reachable = position < config.N_SLOTS
+    reachable = position < warehouse.n_slots
     candidates, position = candidates[reachable], position[reachable]
-    targets = SLOT_ORDER[position]
-    gain = SLOT_COST[slot_of[candidates]] - SLOT_COST[targets]
+    targets = geometry.order[position]
+    gain = geometry.cost[slot_of[candidates]] - geometry.cost[targets]
     worthwhile = gain > config.MIN_GAIN_DISTANCE
     candidates, targets, gain = candidates[worthwhile], targets[worthwhile], gain[worthwhile]
     benefit = (trail[candidates] - slot_value[targets]) * gain
     return candidates, targets, slot_value, np.argsort(-benefit)
 
 
-def heal(slot_of: np.ndarray, trail: np.ndarray, budget: int, theta: float) -> list[Move]:
+def heal(
+    slot_of: np.ndarray,
+    trail: np.ndarray,
+    budget: int,
+    theta: float,
+    warehouse: Warehouse = DEFAULT_WAREHOUSE,
+) -> list[Move]:
     """Run one nightly planning pass, mutating slot_of and returning the moves made."""
-    occupant = occupancy(slot_of)
-    candidates, targets, _, order = propose_targets(slot_of, trail, occupant, theta)
+    occupant = occupancy(slot_of, warehouse.n_slots)
+    candidates, targets, _, order = propose_targets(slot_of, trail, occupant, theta, warehouse)
     used_slots: set[int] = set()
     used_skus: set[int] = set()
     moves: list[Move] = []

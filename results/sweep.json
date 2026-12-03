@@ -1,0 +1,60 @@
+{
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "static_metres_per_order": 408.21875891367023,
+ "cells": [
+  {
+   "K": 2,
+   "rho": 0.02,
+   "theta": 0.5,
+   "metres_per_order": 357.69444393870424,
+   "moves": 541.0,
+   "walking_hours_saved": 277.5048000000005
+  },
+  {
+   "K": 5,
+   "rho": 0.02,
+   "theta": 0.5,
+   "metres_per_order": 341.0023405654174,
+   "moves": 1339.8,
+   "walking_hours_saved": 369.1861777777789
+  },
+  {
+   "K": 10,
+   "rho": 0.02,
+   "theta": 0.5,
+   "metres_per_order": 318.7488029130631,
+   "moves": 2824.0,
+   "walking_hours_saved": 491.41373333333433
+  },
+  {
+   "K": 20,
+   "rho": 0.02,
+   "theta": 0.5,
+   "metres_per_order": 309.0806129570626,
+   "moves": 5111.0,
+   "walking_hours_saved": 544.5162666666672
+  },
+  {
+   "K": 40,
+   "rho": 0.02,
+   "theta": 0.5,
+   "metres_per_order": 304.526362211096,
+   "moves": 8704.8,
+   "walking_hours_saved": 569.5304888888886
+  },
+  {
+   "K": 80,
+   "rho": 0.02,
+   "theta": 0.5,
+   "metres_per_order": 303.95157436908914,
+   "moves": 11213.4,
+   "walking_hours_saved": 572.6875111111112
+  }
+ ]
+}

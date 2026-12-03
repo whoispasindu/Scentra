@@ -2,8 +2,11 @@ import numpy as np
 import pytest
 
 from scentra import config
-from scentra.layout import SLOT_COST, SLOT_ORDER, occupancy
+from scentra.layout import DEFAULT_WAREHOUSE, occupancy
 from scentra.planner import heal
+
+SLOT_COST = DEFAULT_WAREHOUSE.geometry.cost
+SLOT_ORDER = DEFAULT_WAREHOUSE.geometry.order
 
 N_SKUS = 4000
 THETA = 0.5
@@ -13,7 +16,7 @@ THETA = 0.5
 def warehouse() -> tuple[np.ndarray, np.ndarray]:
     rng = np.random.default_rng(3)
     slot_of = np.full(N_SKUS, -1)
-    slot_of[:] = rng.permutation(config.N_SLOTS)[:N_SKUS]
+    slot_of[:] = rng.permutation(DEFAULT_WAREHOUSE.n_slots)[:N_SKUS]
     trail = rng.pareto(1.2, N_SKUS) * 5
     return slot_of, trail
 
@@ -81,8 +84,8 @@ def test_move_into_empty_slot_costs_one():
 
 
 def test_swap_blocked_when_trails_are_within_threshold():
-    slot_of = np.random.default_rng(0).permutation(config.N_SLOTS)
-    trail = np.full(config.N_SLOTS, 9.5)
+    slot_of = np.random.default_rng(0).permutation(DEFAULT_WAREHOUSE.n_slots)
+    trail = np.full(DEFAULT_WAREHOUSE.n_slots, 9.5)
     trail[slot_of == SLOT_ORDER[0]] = 8.0
     trail[slot_of == SLOT_ORDER[-1]] = 10.0
     before = slot_of.copy()
@@ -97,7 +100,7 @@ def test_swap_happens_when_incoming_trail_beats_threshold():
     moves = heal(slot_of, trail, 10, THETA)
     assert len(moves) == 1 and moves[0].cost == 2
     assert slot_of.tolist() == [best, worst]
-    assert occupancy(slot_of)[best] == 0
+    assert occupancy(slot_of, DEFAULT_WAREHOUSE.n_slots)[best] == 0
 
 
 def test_cold_skus_are_never_candidates():

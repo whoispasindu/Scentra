@@ -1,5 +1,4 @@
 import json
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -7,8 +6,9 @@ from pathlib import Path
 import numpy as np
 
 from scentra import config, policies
-from scentra.kpi import RunResult, net_labour_hours
-from scentra.twin import Workload, simulate
+from scentra.kpi import RunResult, net_labour_hours, walking_hours_saved
+from scentra.runner import RunSpec, run_specs
+from scentra.workload import Workload
 
 
 @dataclass(frozen=True)
@@ -40,23 +40,33 @@ def parse_seeds(text: str) -> list[int]:
     return seeds
 
 
+def parse_numbers(text: str) -> list[float]:
+    """Parse comma-separated numbers such as '0.02,0.05'."""
+    return [float(part) for part in text.split(",") if part.strip()]
+
+
 def run_benchmark(
     workload: Workload,
     seeds: list[int],
+    workload_file: Path | None = None,
+    jobs: int = 1,
     progress: Callable[[str], None] = lambda message: None,
 ) -> dict[str, list[RunResult]]:
     """Run every benchmark entry for every seed."""
+    specs = [
+        RunSpec(entry.label, entry.policy, seed, entry.params)
+        for entry in BENCHMARK_ENTRIES
+        for seed in seeds
+    ]
+    results = run_specs(specs, workload, workload_file, jobs, progress)
     runs: dict[str, list[RunResult]] = {entry.label: [] for entry in BENCHMARK_ENTRIES}
-    for entry in BENCHMARK_ENTRIES:
-        for seed in seeds:
-            started = time.time()
-            runs[entry.label].append(simulate(workload, entry.policy, seed, entry.params))
-            progress(f"{entry.label} seed {seed}: {time.time() - started:.1f}s")
+    for spec, result in zip(specs, results, strict=True):
+        runs[spec.label].append(result)
     return runs
 
 
 def summarise_benchmark(runs: dict[str, list[RunResult]], minutes_per_move: float) -> list[dict]:
-    """Per-entry table rows: seed-1 walking, mean walking, moves and net labour hours."""
+    """Per-entry table rows: first-seed walking, mean walking, moves and net labour hours."""
     static_runs = {run.seed: run for run in runs["static"]}
     rows = []
     for label, results in runs.items():
@@ -93,16 +103,75 @@ def format_table(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def write_benchmark(
-    runs: dict[str, list[RunResult]],
-    rows: list[dict],
-    path: Path = config.RESULTS_DIR / "benchmark.json",
-) -> Path:
+def write_json(payload: dict, name: str) -> Path:
+    path = config.RESULTS_DIR / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
-        "walking_speed_mps": config.WALKING_SPEED_MPS,
-        "summary": rows,
-        "runs": {label: [run.to_dict() for run in results] for label, results in runs.items()},
-    }
     path.write_text(json.dumps(payload, indent=1))
     return path
+
+
+def write_benchmark(runs: dict[str, list[RunResult]], rows: list[dict]) -> Path:
+    return write_json(
+        {
+            "walking_speed_mps": config.WALKING_SPEED_MPS,
+            "summary": rows,
+            "runs": {label: [run.to_dict() for run in results] for label, results in runs.items()},
+        },
+        "benchmark.json",
+    )
+
+
+def run_sweep(
+    workload: Workload,
+    budgets: list[int],
+    rhos: list[float],
+    thetas: list[float],
+    seeds: list[int],
+    workload_file: Path | None = None,
+    jobs: int = 1,
+    progress: Callable[[str], None] = lambda message: None,
+) -> dict:
+    """Run static plus scentra over a grid of K, rho and theta; return mean results per cell."""
+    specs = [RunSpec("static", policies.STATIC, seed) for seed in seeds]
+    grid = [(k, rho, theta) for rho in rhos for theta in thetas for k in budgets]
+    for k, rho, theta in grid:
+        params = config.PlannerParams(rho=rho, theta=theta, budget=k)
+        specs += [
+            RunSpec(f"K={k} rho={rho} theta={theta}", policies.SCENTRA, seed, params)
+            for seed in seeds
+        ]
+    results = run_specs(specs, workload, workload_file, jobs, progress)
+    static = {r.seed: r for r in results[: len(seeds)]}
+    cells = []
+    for index, (k, rho, theta) in enumerate(grid):
+        chunk = results[len(seeds) * (index + 1) : len(seeds) * (index + 2)]
+        cells.append(
+            {
+                "K": k,
+                "rho": rho,
+                "theta": theta,
+                "metres_per_order": float(np.mean([r.metres_per_order for r in chunk])),
+                "moves": float(np.mean([r.moves for r in chunk])),
+                "walking_hours_saved": float(
+                    np.mean([walking_hours_saved(static[r.seed], r) for r in chunk])
+                ),
+            }
+        )
+    return {
+        "seeds": seeds,
+        "static_metres_per_order": float(np.mean([r.metres_per_order for r in static.values()])),
+        "cells": cells,
+    }
+
+
+def format_sweep(sweep: dict, minutes_per_move: float) -> str:
+    header = f"{'K':>4}{'rho':>7}{'theta':>7}{'walk/order':>12}{'moves':>9}{'net h':>9}"
+    lines = [header, "-" * len(header)]
+    for cell in sweep["cells"]:
+        net = cell["walking_hours_saved"] - cell["moves"] * minutes_per_move / 60
+        lines.append(
+            f"{cell['K']:>4}{cell['rho']:>7}{cell['theta']:>7}"
+            f"{cell['metres_per_order']:>12.1f}{cell['moves']:>9,.0f}{net:>+9,.0f}"
+        )
+    lines.append(f"static: {sweep['static_metres_per_order']:.1f} m per order, 0 moves")
+    return "\n".join(lines)

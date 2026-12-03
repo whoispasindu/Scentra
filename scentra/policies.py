@@ -1,8 +1,7 @@
 import numpy as np
-import pandas as pd
 
 from scentra import config
-from scentra.layout import full_assign
+from scentra.layout import DEFAULT_WAREHOUSE, Warehouse, full_assign
 
 RANDOM = "random"
 STATIC = "static"
@@ -20,26 +19,29 @@ def rank_by_count(skus: np.ndarray, counts: np.ndarray) -> np.ndarray:
 def initial_layout(
     policy: str,
     n_skus: int,
-    year1_first_seen: np.ndarray,
-    year1_counts: np.ndarray,
+    first_seen: np.ndarray,
+    history_counts: np.ndarray,
     reserve_fraction: float,
     rng: np.random.Generator,
+    warehouse: Warehouse = DEFAULT_WAREHOUSE,
 ) -> np.ndarray:
-    """Slot assignment on 1 Dec 2010 for the given policy."""
+    """Slot assignment at the start of the test period for the given policy."""
     if policy == RANDOM:
-        permutation = rng.permutation(config.N_SLOTS)
+        permutation = rng.permutation(warehouse.n_slots)
         slot_of = np.full(n_skus, -1)
-        slot_of[year1_first_seen] = permutation[: len(year1_first_seen)]
+        placed = min(len(first_seen), warehouse.n_slots)
+        slot_of[first_seen[:placed]] = permutation[:placed]
         return slot_of
-    ranked = rank_by_count(year1_first_seen, year1_counts)
-    return full_assign(ranked, n_skus, reserve_fraction)
+    ranked = rank_by_count(first_seen, history_counts)
+    return full_assign(ranked, n_skus, reserve_fraction, warehouse)
 
 
-def reslot_due(policy: str, day: pd.Timestamp, last_key: tuple[int, int] | None) -> bool:
-    """Whether a full re-slot is scheduled for this picking day."""
-    key = (day.year, day.month)
-    if last_key == key:
+def reslot_due(
+    policy: str, date: str, last_month: str | None, quarterly_after: str = "2010-12-15"
+) -> bool:
+    """Whether a full re-slot is scheduled for this picking day (dates as YYYY-MM-DD)."""
+    if last_month == date[:7]:
         return False
     if policy == QUARTERLY:
-        return day.month in config.QUARTERLY_MONTHS and day > config.QUARTERLY_AFTER
+        return int(date[5:7]) in config.QUARTERLY_MONTHS and date > quarterly_after
     return policy == ORACLE_MONTH

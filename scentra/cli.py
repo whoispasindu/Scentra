@@ -1,7 +1,7 @@
 import typer
 
 from scentra import benchmark as bench
-from scentra import data, twin
+from scentra import config, data, runner
 
 app = typer.Typer(
     help="Scentra: pheromone-guided slotting for an urban warehouse", no_args_is_help=True
@@ -28,14 +28,46 @@ def data_fetch(force: bool = typer.Option(False, help="Download again even if ca
 @app.command("benchmark")
 def benchmark_command(
     seeds: str = typer.Option("1-5", help="Seeds such as 1-5 or 1,3"),
-    minutes_per_move: float = typer.Option(5.0, help="Minutes per carton move (assumption)"),
+    minutes_per_move: float = typer.Option(
+        config.MINUTES_PER_MOVE, help="Minutes per carton move (assumption)"
+    ),
+    jobs: int = typer.Option(runner.default_jobs(), help="Parallel worker processes"),
 ) -> None:
     """Run every policy on the test year and print the benchmark table."""
-    workload = twin.build_workload(data.load_processed())
-    runs = bench.run_benchmark(workload, bench.parse_seeds(seeds), typer.echo)
+    workload = data.load_workload()
+    runs = bench.run_benchmark(
+        workload, bench.parse_seeds(seeds), data.workload_path(), jobs, typer.echo
+    )
     rows = bench.summarise_benchmark(runs, minutes_per_move)
     typer.echo(bench.format_table(rows))
     typer.echo(f"written: {bench.write_benchmark(runs, rows)}")
+
+
+@app.command("sweep")
+def sweep_command(
+    budgets: str = typer.Option("2,5,10,20,40,80", "--K", help="Moves per night"),
+    rho: str = typer.Option("0.02", help="Fade rates"),
+    theta: str = typer.Option("0.5", help="Thresholds"),
+    seeds: str = typer.Option("1-5", help="Seeds such as 1-5"),
+    minutes_per_move: float = typer.Option(
+        config.MINUTES_PER_MOVE, help="Minutes per carton move (assumption)"
+    ),
+    jobs: int = typer.Option(runner.default_jobs(), help="Parallel worker processes"),
+) -> None:
+    """Sweep the move budget K (and optionally rho, theta) against the static layout."""
+    workload = data.load_workload()
+    sweep = bench.run_sweep(
+        workload,
+        [int(k) for k in bench.parse_numbers(budgets)],
+        bench.parse_numbers(rho),
+        bench.parse_numbers(theta),
+        bench.parse_seeds(seeds),
+        data.workload_path(),
+        jobs,
+        typer.echo,
+    )
+    typer.echo(bench.format_sweep(sweep, minutes_per_move))
+    typer.echo(f"written: {bench.write_json(sweep, 'sweep.json')}")
 
 
 @data_app.command("clean")

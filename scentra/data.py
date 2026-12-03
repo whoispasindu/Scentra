@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 from scentra import config
+from scentra.workload import Workload, build_workload
 
 RAW_COLUMNS = ["Invoice", "StockCode", "Description", "Quantity", "InvoiceDate", "Price"]
 STOCK_CODE_PATTERN = r"^\d{5}[A-Za-z]{0,2}$"
@@ -107,3 +108,18 @@ def load_processed(directory: Path = config.DATA_PROCESSED) -> pd.DataFrame:
     if not path.exists():
         raise FileNotFoundError(f"{path} not found; run `scentra data fetch` first")
     return pd.read_parquet(path)
+
+
+def workload_path(directory: Path = config.DATA_PROCESSED) -> Path:
+    return directory / config.WORKLOAD_NAME
+
+
+def load_workload(directory: Path = config.DATA_PROCESSED, rebuild: bool = False) -> Workload:
+    """Load the cached replay workload, rebuilding it from the parquet when stale."""
+    cached = workload_path(directory)
+    source = processed_path(directory)
+    if cached.exists() and not rebuild and cached.stat().st_mtime >= source.stat().st_mtime:
+        return Workload.load(cached)
+    workload = build_workload(load_processed(directory))
+    workload.save(cached)
+    return workload
