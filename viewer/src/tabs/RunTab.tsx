@@ -1,0 +1,1124 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { dataUrl, type Index } from "../data";
+import { engine } from "../engine/client";
+import type { CheckResult, Inspection, Mapping, RunResult, RunSettings } from "../engine/messages";
+import { int, monthName, shortDate, signed } from "../lib/format";
+import { slotCount } from "../lib/layout";
+
+const FIELDS: { key: keyof Mapping; label: string; required: boolean }[] = [
+  { key: "order_id", label: "Order id", required: true },
+  { key: "sku", label: "Product code", required: true },
+  { key: "date", label: "Order date", required: true },
+  { key: "quantity", label: "Quantity (optional)", required: false },
+  { key: "name", label: "Product name (optional)", required: false },
+];
+const POLICY_NAMES = {
+  static: "Static ABC layout",
+  quarterly: "Quarterly full re-slot",
+  scentra: "Scentra",
+};
+const SAMPLE_NAME = "sample_orders.csv.gz";
+const LARGE_FILE = 80 * 1024 * 1024;
+
+type Stage = "start" | "loading" | "mapping" | "checked" | "running" | "done";
+
+function guessDayFirst(inspection: Inspection, dateColumn: string): boolean {
+  const column = inspection.headers.indexOf(dateColumn);
+  for (const row of inspection.preview) {
+    const match = /^(\d{1,2})[/.-](\d{1,2})[/.-]\d{2,4}/.exec(row[column] ?? "");
+    if (match && Number(match[1]) > 12) return true;
+    if (match && Number(match[2]) > 12) return false;
+  }
+  return false;
+}
+
+function download(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function Step({
+  n,
+  title,
+  aside,
+  children,
+}: {
+  n: number;
+  title: string;
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      className="card"
+      style={{ display: "flex", flexDirection: "column", gap: 14 }}
+      aria-labelledby={`step${n}`}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span className="badge-num">{n}</span>
+        <h2 id={`step${n}`} style={{ fontSize: 16 }}>
+          {title}
+        </h2>
+        <span style={{ marginLeft: "auto" }}>{aside}</span>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function NumberField({
+  label,
+  value,
+  onChange,
+  min,
+  max,
+  step = 1,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  min: number;
+  max: number;
+  step?: number;
+}) {
+  return (
+    <label className="field">
+      {label}
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(event) => {
+          const v = Number(event.target.value);
+          if (Number.isFinite(v)) onChange(Math.min(max, Math.max(min, v)));
+        }}
+      />
+    </label>
+  );
+}
+
+function Preview({ settings }: { settings: RunSettings }) {
+  const w = settings.warehouse;
+  const shown = Math.min(w.aisles, 60);
+  const left = { left: "2%", centre: "50%", right: "98%" }[w.dispatch];
+  const shift = { left: "0", centre: "-50%", right: "-100%" }[w.dispatch];
+  return (
+    <div
+      role="img"
+      aria-label={`Top-down preview: ${w.aisles} aisles, dispatch on the ${w.dispatch}`}
+      style={{
+        position: "relative",
+        background: "#f3f3f1",
+        borderRadius: 8,
+        padding: "12px 12px 30px",
+        height: 120,
+      }}
+    >
+      <div style={{ display: "flex", gap: 3, height: "100%" }}>
+        {Array.from({ length: shown }, (_, i) => (
+          <div key={i} style={{ flex: "1 1 0", display: "flex", gap: 1, minWidth: 0 }}>
+            {Array.from({ length: w.sides }, (_, s) => (
+              <div key={s} style={{ flex: "1 1 0", background: "#9ec5f4", borderRadius: 1 }} />
+            ))}
+          </div>
+        ))}
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          bottom: 6,
+          left,
+          transform: `translateX(${shift})`,
+          fontSize: 10,
+          fontWeight: 700,
+          letterSpacing: "0.06em",
+          color: "#fff",
+          background: "#9aa3ad",
+          borderRadius: 3,
+          padding: "3px 8px",
+        }}
+      >
+        DISPATCH
+      </div>
+    </div>
+  );
+}
+
+function MonthlyChart({ result }: { result: RunResult }) {
+  const series = result.monthly_metres_per_order;
+  const months = Object.keys(series.static ?? {}).sort();
+  if (months.length < 2) return null;
+  const values = months.flatMap((m) => ["static", "quarterly", "scentra"].map((p) => series[p][m]));
+  const lo = Math.floor(Math.min(...values) / 20) * 20;
+  const hi = Math.ceil(Math.max(...values) / 20) * 20;
+  const x = (i: number) => 60 + (i * 560) / (months.length - 1);
+  const y = (v: number) => 192 - ((v - lo) / (hi - lo || 1)) * 180;
+  const line = (p: string) =>
+    months.map((m, i) => `${x(i)},${y(series[p][m]).toFixed(1)}`).join(" ");
+  const ticks = [lo, (lo + hi) / 2, hi];
+  return (
+    <div>
+      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+        Walking per order by month
+      </div>
+      <svg
+        viewBox="0 0 640 220"
+        role="img"
+        aria-label="Monthly walking per order for static, quarterly and Scentra"
+        style={{ width: "100%", height: "auto" }}
+      >
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={48} x2={630} y1={y(t)} y2={y(t)} stroke="#ecebe7" />
+            <text x={40} y={y(t) + 4} fontSize={11} fill="#5b5e66" textAnchor="end">
+              {Math.round(t)} m
+            </text>
+          </g>
+        ))}
+        <polyline points={line("static")} fill="none" stroke="#8a8d94" strokeWidth={2} />
+        <polyline
+          points={line("quarterly")}
+          fill="none"
+          stroke="#8a8d94"
+          strokeWidth={2}
+          strokeDasharray="6 5"
+        />
+        <polyline
+          points={line("scentra")}
+          fill="none"
+          stroke="#2a78d6"
+          strokeWidth={3}
+          strokeLinejoin="round"
+        />
+        {months.map((m, i) => (
+          <text key={m} x={x(i)} y={212} fontSize={11} fill="#5b5e66" textAnchor="middle">
+            {monthName(m)}
+          </text>
+        ))}
+      </svg>
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: "6px 20px",
+          fontSize: 12.5,
+          color: "#5b5e66",
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ width: 22, height: 3, borderRadius: 2, background: "#2a78d6" }} />
+          Scentra
+        </span>
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ width: 22, height: 2, background: "#8a8d94" }} />
+          Static
+        </span>
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <svg width="22" height="4" aria-hidden="true">
+            <line
+              x1="0"
+              y1="2"
+              x2="22"
+              y2="2"
+              stroke="#8a8d94"
+              strokeWidth="2"
+              strokeDasharray="5 4"
+            />
+          </svg>
+          Quarterly re-slot
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Results({ result, fileName }: { result: RunResult; fileName: string }) {
+  const by = Object.fromEntries(result.summary.map((s) => [s.policy, s]));
+  const scentra = by.scentra;
+  const quarterly = by.quarterly;
+  const staticRow = by.static;
+  const used = result.tonight.reduce((sum, m) => sum + m.moves, 0);
+  return (
+    <>
+      <section
+        className="card"
+        style={{ display: "flex", flexDirection: "column", gap: 16 }}
+        aria-label="Results summary"
+      >
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            gap: "8px 16px",
+          }}
+        >
+          <div>
+            <h2>Results on your orders</h2>
+            <p className="sub">
+              Test period from {shortDate(result.split_date)} to{" "}
+              {result.tonight_date ? shortDate(result.tonight_date) : "the end"} ·{" "}
+              {int(result.orders_tested)} orders
+            </p>
+          </div>
+          <span className="chip chip-warn">Simulated, not measured</span>
+        </div>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+            gap: 10,
+          }}
+        >
+          <div className="kpi">
+            <div className="label">Walking per order</div>
+            <div className="value">
+              {Math.round(scentra.metres_per_order)}
+              <small>m</small>
+            </div>
+            <div className="delta">
+              {signed(-scentra.walking_saved_pct, 1)}% vs static{" "}
+              {Math.round(staticRow.metres_per_order)} m
+            </div>
+          </div>
+          <div className="kpi">
+            <div className="label">Moves in the test period</div>
+            <div className="value">{int(scentra.moves)}</div>
+            <div className="note">quarterly re-slot: {int(quarterly.moves)}</div>
+          </div>
+          <div className="kpi">
+            <div className="label">Net labour saved</div>
+            <div className="value">
+              {signed(scentra.net_labour_hours)}
+              <small>h</small>
+            </div>
+            <div className="note">
+              quarterly: {signed(quarterly.net_labour_hours)} h · {result.minutes_per_move} min per
+              move
+            </div>
+          </div>
+        </div>
+        <div className="scroll-x">
+          <table className="table" style={{ minWidth: 520, fontSize: 14 }}>
+            <thead>
+              <tr>
+                <th>Layout policy</th>
+                <th style={{ textAlign: "right" }}>Walk / order</th>
+                <th style={{ textAlign: "right" }}>vs static</th>
+                <th style={{ textAlign: "right" }}>Moves</th>
+                <th style={{ textAlign: "right" }}>Net hours</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.summary.map((s) => (
+                <tr
+                  key={s.policy}
+                  style={{
+                    background: s.policy === "scentra" ? "#eef5fd" : undefined,
+                    fontWeight: s.policy === "scentra" ? 700 : 400,
+                  }}
+                >
+                  <td>{POLICY_NAMES[s.policy]}</td>
+                  <td style={{ textAlign: "right" }}>{s.metres_per_order.toFixed(1)} m</td>
+                  <td style={{ textAlign: "right" }}>
+                    {s.policy === "static" ? "—" : `${signed(-s.walking_saved_pct, 1)}%`}
+                  </td>
+                  <td style={{ textAlign: "right" }}>{int(s.moves)}</td>
+                  <td
+                    style={{
+                      textAlign: "right",
+                      color:
+                        s.net_labour_hours < 0
+                          ? "#b42318"
+                          : s.net_labour_hours > 0
+                            ? "#0f7a3d"
+                            : undefined,
+                    }}
+                  >
+                    {signed(s.net_labour_hours)} h
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <MonthlyChart result={result} />
+        {result.warnings.length > 0 && (
+          <div className="notice">
+            {result.warnings.map((w) => (
+              <div key={w}>{w}</div>
+            ))}
+          </div>
+        )}
+      </section>
+      <section
+        className="card"
+        style={{ display: "flex", flexDirection: "column", gap: 12 }}
+        aria-label="Tonight's move list"
+      >
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            gap: 10,
+            alignItems: "center",
+          }}
+        >
+          <div>
+            <h2 style={{ fontSize: 16 }}>Tonight's move list</h2>
+            <p className="sub">
+              After the last day in your file
+              {result.tonight_date ? `, ${shortDate(result.tonight_date)}` : ""} · {used} moves used
+            </p>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() =>
+                download("scentra_moves_tonight.csv", result.move_list_csv, "text/csv")
+              }
+            >
+              Download move list (CSV)
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                download(
+                  "scentra_results.json",
+                  JSON.stringify({ file: fileName, ...result }, null, 1),
+                  "application/json",
+                )
+              }
+            >
+              Download all results (JSON)
+            </button>
+          </div>
+        </div>
+        <div className="scroll-x">
+          <table className="table" style={{ minWidth: 640 }}>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Product moving closer</th>
+                <th>From → to</th>
+                <th>Swaps with</th>
+                <th style={{ textAlign: "right" }}>Moves</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.tonight.map((m) => (
+                <tr key={m.order}>
+                  <td style={{ fontWeight: 700 }}>{m.order}</td>
+                  <td>
+                    <div style={{ fontWeight: 600 }}>{m.product || m.sku}</div>
+                    <div className="muted">
+                      {m.sku} · trail {m.trail}
+                    </div>
+                  </td>
+                  <td style={{ whiteSpace: "nowrap", color: "#5b5e66" }}>
+                    {m.from_location} →{" "}
+                    <strong style={{ color: "#14171c" }}>{m.to_location}</strong>
+                  </td>
+                  <td>
+                    {m.partner_sku ? (
+                      <>
+                        <div>{m.partner_product || m.partner_sku}</div>
+                        <div className="muted">trail {m.partner_trail} · takes old slot</div>
+                      </>
+                    ) : (
+                      <span className="muted">Empty slot, no swap needed</span>
+                    )}
+                  </td>
+                  <td style={{ textAlign: "right" }}>{m.moves}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {result.tonight.length === 0 && (
+            <p className="sub">No move clears the threshold after the last day.</p>
+          )}
+        </div>
+        <p className="muted" style={{ margin: 0 }}>
+          Locations read aisle-bay-side+level: A03-B21-R3 is aisle 3, bay 21, right side, level 3.
+        </p>
+      </section>
+    </>
+  );
+}
+
+export default function RunTab({ index }: { index: Index }) {
+  const [stage, setStage] = useState<Stage>("start");
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [file, setFile] = useState<{ name: string; size: number } | null>(null);
+  const [inspection, setInspection] = useState<Inspection | null>(null);
+  const [mapping, setMapping] = useState<Mapping | null>(null);
+  const [dayfirst, setDayfirst] = useState(false);
+  const [check, setCheck] = useState<CheckResult | null>(null);
+  const [splitIndex, setSplitIndex] = useState(0);
+  const [progress, setProgress] = useState<{ policy: string; done: number; total: number } | null>(
+    null,
+  );
+  const [result, setResult] = useState<RunResult | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const [settings, setSettings] = useState<RunSettings>(() => ({
+    warehouse: {
+      aisles: index.warehouse.aisles,
+      bays: index.warehouse.bays,
+      levels: index.warehouse.levels,
+      sides: index.warehouse.sides,
+      aisle_pitch: index.warehouse.aisle_pitch,
+      bay_width: index.warehouse.bay_width,
+      dispatch: index.warehouse.dispatch,
+    },
+    params: {
+      rho: index.params.rho,
+      theta: index.params.theta,
+      budget: index.params.budget,
+      retarget: index.params.retarget,
+    },
+    split: null,
+    seed: 1,
+    minutes_per_move: index.minutes_per_move,
+    stress: { extra_orders: 0, scan_loss: 0, block_days: 0 },
+  }));
+
+  useEffect(
+    () =>
+      engine.listen((reply) => {
+        if (reply.type === "status") setStatus(reply.message);
+        else setProgress({ policy: reply.policy, done: reply.done, total: reply.total });
+      }),
+    [],
+  );
+
+  const slots = slotCount({ ...index.warehouse, ...settings.warehouse });
+  const report = check?.report;
+  const fits = report ? report.skus <= slots : true;
+  const days = check?.days ?? [];
+  const w = settings.warehouse;
+  const updateWarehouse = (patch: Partial<RunSettings["warehouse"]>) =>
+    setSettings({ ...settings, warehouse: { ...w, ...patch } });
+
+  async function runCheck(next: Mapping, first: boolean) {
+    setError(null);
+    setStage("loading");
+    setStatus("Checking your rows");
+    try {
+      const found = await engine.request<CheckResult>({
+        type: "check",
+        mapping: next,
+        dayfirst: first,
+      });
+      setCheck(found);
+      setSplitIndex(Math.floor(found.days.length / 2));
+      setStage("checked");
+    } catch (e) {
+      setError((e as Error).message);
+      setStage("mapping");
+    }
+  }
+
+  async function open(name: string, bytes: ArrayBuffer) {
+    setError(null);
+    setResult(null);
+    setCheck(null);
+    setStage("loading");
+    setFile({ name, size: bytes.byteLength });
+    try {
+      await engine.request({
+        type: "init",
+        bundleUrl: new URL(`${import.meta.env.BASE_URL}py/scentra.zip`, window.location.href).href,
+      });
+      setStatus("Reading your file");
+      const found = await engine.request<Inspection>({ type: "inspect", name, bytes }, [bytes]);
+      setInspection(found);
+      const guess: Mapping = {
+        order_id: found.guess.order_id ?? "",
+        sku: found.guess.sku ?? "",
+        date: found.guess.date ?? "",
+        quantity: found.guess.quantity ?? "",
+        name: found.guess.name ?? "",
+      };
+      setMapping(guess);
+      const first = guess.date ? guessDayFirst(found, guess.date) : false;
+      setDayfirst(first);
+      if (guess.order_id && guess.sku && guess.date) await runCheck(guess, first);
+      else setStage("mapping");
+    } catch (e) {
+      setError((e as Error).message);
+      setStage("start");
+    }
+  }
+
+  async function useSample() {
+    setStatus("Downloading the sample (5.6 MB)");
+    setStage("loading");
+    const response = await fetch(dataUrl(SAMPLE_NAME));
+    await open(SAMPLE_NAME, await response.arrayBuffer());
+  }
+
+  async function run() {
+    if (!mapping) return;
+    setError(null);
+    setStage("running");
+    setProgress(null);
+    try {
+      const found = await engine.request<RunResult>({
+        type: "run",
+        mapping,
+        dayfirst,
+        settings: { ...settings, split: days[splitIndex] ?? null },
+      });
+      setResult(found);
+      setStage("done");
+    } catch (e) {
+      setError((e as Error).message);
+      setStage("checked");
+    }
+  }
+
+  const progressPct = useMemo(() => {
+    if (!progress) return 0;
+    const order = ["static", "quarterly", "scentra"].indexOf(progress.policy);
+    return Math.round((100 * (order + progress.done / progress.total)) / 3);
+  }, [progress]);
+
+  const busy = stage === "loading" || stage === "running";
+
+  return (
+    <main className="main">
+      <div className="row">
+        <div
+          style={{
+            flex: "1 1 460px",
+            minWidth: 0,
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
+          }}
+        >
+          <Step
+            n={1}
+            title="Your warehouse"
+            aside={<span className="muted">{int(slots)} pick slots</span>}
+          >
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+                gap: "10px 12px",
+              }}
+            >
+              <NumberField
+                label="Aisles"
+                value={w.aisles}
+                min={1}
+                max={60}
+                onChange={(v) => updateWarehouse({ aisles: Math.round(v) })}
+              />
+              <NumberField
+                label="Bays per aisle"
+                value={w.bays}
+                min={1}
+                max={80}
+                onChange={(v) => updateWarehouse({ bays: Math.round(v) })}
+              />
+              <NumberField
+                label="Shelf levels"
+                value={w.levels}
+                min={1}
+                max={8}
+                onChange={(v) => updateWarehouse({ levels: Math.round(v) })}
+              />
+              <NumberField
+                label="Aisle spacing (m)"
+                value={w.aisle_pitch}
+                min={1}
+                max={10}
+                step={0.1}
+                onChange={(v) => updateWarehouse({ aisle_pitch: v })}
+              />
+              <NumberField
+                label="Bay width (m)"
+                value={w.bay_width}
+                min={0.5}
+                max={5}
+                step={0.1}
+                onChange={(v) => updateWarehouse({ bay_width: v })}
+              />
+              <NumberField
+                label="Minutes per move"
+                value={settings.minutes_per_move}
+                min={1}
+                max={60}
+                onChange={(v) => setSettings({ ...settings, minutes_per_move: v })}
+              />
+            </div>
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "10px 22px",
+                alignItems: "center",
+                fontSize: 12.5,
+                color: "#5b5e66",
+              }}
+            >
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                Racks
+                <span className="seg" role="group" aria-label="Racks per aisle">
+                  <button
+                    type="button"
+                    aria-pressed={w.sides === 2}
+                    onClick={() => updateWarehouse({ sides: 2 })}
+                  >
+                    Both sides
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={w.sides === 1}
+                    onClick={() => updateWarehouse({ sides: 1 })}
+                  >
+                    One side
+                  </button>
+                </span>
+              </span>
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                Dispatch
+                <span className="seg" role="group" aria-label="Dispatch position">
+                  {(["left", "centre", "right"] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      aria-pressed={w.dispatch === d}
+                      onClick={() => updateWarehouse({ dispatch: d })}
+                    >
+                      {d[0].toUpperCase() + d.slice(1)}
+                    </button>
+                  ))}
+                </span>
+              </span>
+            </div>
+            <Preview settings={settings} />
+            <p className="muted" style={{ margin: 0 }}>
+              Walking speed {index.walking_speed_mps} m/s and minutes per move are assumptions.
+              Layouts are rectangular with one dispatch point and S-shape picking routes.
+            </p>
+          </Step>
+
+          <Step n={2} title="Order lines" aside={<span className="chip chip-warn">required</span>}>
+            <div
+              style={{
+                border: "1.5px dashed #c9c8c2",
+                borderRadius: 10,
+                padding: "14px 16px",
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: "10px 14px",
+              }}
+            >
+              <div style={{ flex: "1 1 200px", minWidth: 0 }}>
+                <div
+                  style={{
+                    fontWeight: 600,
+                    fontSize: 14,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {file ? file.name : "No file yet"}
+                </div>
+                <div className="sub" style={{ margin: 0 }}>
+                  {file
+                    ? `${(file.size / 1024 / 1024).toFixed(1)} MB · read in this browser, never uploaded`
+                    : "CSV, TSV or Excel: one row per product per order"}
+                </div>
+              </div>
+              <input
+                ref={picker}
+                type="file"
+                accept=".csv,.tsv,.txt,.xlsx,.xls,.gz"
+                className="sr-only"
+                onChange={async (event) => {
+                  const chosen = event.target.files?.[0];
+                  if (!chosen) return;
+                  if (chosen.size > LARGE_FILE)
+                    setError(
+                      `This file is ${(chosen.size / 1024 / 1024).toFixed(0)} MB; files this large may be slow in a browser.`,
+                    );
+                  await open(chosen.name, await chosen.arrayBuffer());
+                  event.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => picker.current?.click()}
+              >
+                Choose file
+              </button>
+              <button type="button" className="btn" disabled={busy} onClick={useSample}>
+                Use sample data
+              </button>
+            </div>
+            {stage === "loading" && (
+              <div className="notice" role="status">
+                {status}…
+                {status.startsWith("Loading Python") ? " (about 25 MB, first time only)" : ""}
+              </div>
+            )}
+            {inspection && mapping && (
+              <>
+                <div style={{ fontSize: 13, fontWeight: 600 }}>Match your columns</div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                    gap: "8px 12px",
+                  }}
+                >
+                  {FIELDS.map((f) => (
+                    <label key={f.key} className="field">
+                      {f.label}
+                      <select
+                        value={mapping[f.key] ?? ""}
+                        onChange={(event) =>
+                          setMapping({ ...mapping, [f.key]: event.target.value })
+                        }
+                      >
+                        <option value="">{f.required ? "Choose a column" : "Not used"}</option>
+                        {inspection.headers.map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+                <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13.5 }}>
+                  <input
+                    type="checkbox"
+                    checked={dayfirst}
+                    onChange={(event) => setDayfirst(event.target.checked)}
+                    style={{ width: 18, height: 18 }}
+                  />
+                  Dates are written day first (31/12/2025)
+                </label>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy || !mapping.order_id || !mapping.sku || !mapping.date}
+                  onClick={() => runCheck(mapping, dayfirst)}
+                  style={{ alignSelf: "flex-start" }}
+                >
+                  Check rows
+                </button>
+              </>
+            )}
+            {report && (
+              <div
+                style={{
+                  background: "#f7f7f5",
+                  border: "1px solid #ecebe7",
+                  borderRadius: 10,
+                  padding: "14px 16px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                }}
+              >
+                <div style={{ fontSize: 13, fontWeight: 700 }}>Check report</div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                    gap: 8,
+                  }}
+                >
+                  {[
+                    [int(report.rows_read), "rows read"],
+                    [int(report.rows_kept), "rows kept"],
+                    [int(report.orders), "orders"],
+                    [int(report.skus), "products"],
+                    [int(report.days), "picking days"],
+                    [int(report.rows_read - report.rows_kept), "rows skipped"],
+                  ].map(([value, text]) => (
+                    <div key={text}>
+                      <div style={{ fontSize: 18, fontWeight: 700 }}>{value}</div>
+                      <div className="muted">{text}</div>
+                    </div>
+                  ))}
+                </div>
+                {report.first_day && (
+                  <div className="muted">
+                    Period {shortDate(report.first_day)} to{" "}
+                    {report.last_day ? shortDate(report.last_day) : ""}
+                  </div>
+                )}
+                {Object.entries(report.skipped)
+                  .filter(([, n]) => n > 0)
+                  .map(([reason, n]) => (
+                    <div
+                      key={reason}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        fontSize: 13,
+                      }}
+                    >
+                      <span>Skipped: {reason}</span>
+                      <strong>{int(n)}</strong>
+                    </div>
+                  ))}
+                {report.warnings.map((warning) => (
+                  <div key={warning} style={{ fontSize: 13, color: "#8a4b00" }}>
+                    {warning}
+                  </div>
+                ))}
+                <div style={{ fontSize: 13, fontWeight: 600, color: fits ? "#0f7a3d" : "#b42318" }}>
+                  {fits
+                    ? `${int(report.skus)} products fit in ${int(slots)} slots`
+                    : `${int(report.skus)} products do not fit in ${int(slots)} slots: add aisles, bays or levels`}
+                </div>
+              </div>
+            )}
+          </Step>
+
+          <Step n={3} title="Test and run">
+            {days.length > 1 ? (
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                  <span>Learn from</span>
+                  <span>Test on</span>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={days.length - 1}
+                  value={splitIndex}
+                  aria-label="First test day"
+                  onChange={(event) => setSplitIndex(Number(event.target.value))}
+                  style={{ width: "100%", margin: "8px 0", accentColor: "#2a78d6" }}
+                />
+                <div
+                  style={{ display: "flex", justifyContent: "space-between", gap: 10 }}
+                  className="muted"
+                >
+                  <span>
+                    {shortDate(days[0])} – {shortDate(days[splitIndex - 1])} · {splitIndex} days
+                  </span>
+                  <span style={{ textAlign: "right" }}>
+                    {shortDate(days[splitIndex])} – {shortDate(days[days.length - 1])} ·{" "}
+                    {days.length - splitIndex} days
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <p className="sub" style={{ margin: 0 }}>
+                Load orders to choose the learning and test periods.
+              </p>
+            )}
+            <div className="notice" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ fontWeight: 700 }}>Settings tuned on year 1 of the sample data</div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
+                  gap: 10,
+                }}
+              >
+                <NumberField
+                  label="Moves per night (K)"
+                  value={settings.params.budget}
+                  min={0}
+                  max={200}
+                  onChange={(v) =>
+                    setSettings({
+                      ...settings,
+                      params: { ...settings.params, budget: Math.round(v) },
+                    })
+                  }
+                />
+                <NumberField
+                  label="Fade rate (ρ)"
+                  value={settings.params.rho}
+                  min={0.001}
+                  max={0.5}
+                  step={0.01}
+                  onChange={(v) =>
+                    setSettings({ ...settings, params: { ...settings.params, rho: v } })
+                  }
+                />
+                <NumberField
+                  label="Threshold (θ)"
+                  value={settings.params.theta}
+                  min={0}
+                  max={5}
+                  step={0.25}
+                  onChange={(v) =>
+                    setSettings({ ...settings, params: { ...settings.params, theta: v } })
+                  }
+                />
+              </div>
+              <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13.5 }}>
+                <input
+                  type="checkbox"
+                  checked={settings.params.retarget}
+                  onChange={(event) =>
+                    setSettings({
+                      ...settings,
+                      params: { ...settings.params, retarget: event.target.checked },
+                    })
+                  }
+                  style={{ width: 18, height: 18 }}
+                />
+                Re-target when a slot is already taken tonight
+              </label>
+            </div>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>
+                Stress options <span className="muted">(synthetic, labelled in results)</span>
+              </div>
+              {[
+                { key: "extra_orders", label: "+30% more orders", on: 0.3 },
+                { key: "scan_loss", label: "Missing scans: drop 20% of scan records", on: 0.2 },
+                {
+                  key: "block_days",
+                  label: "Block the 10 bays nearest dispatch for 14 days",
+                  on: 14,
+                },
+              ].map((option) => {
+                const key = option.key as keyof RunSettings["stress"];
+                return (
+                  <label
+                    key={key}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
+                      minHeight: 40,
+                      fontSize: 14,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={settings.stress[key] > 0}
+                      onChange={(event) =>
+                        setSettings({
+                          ...settings,
+                          stress: {
+                            ...settings.stress,
+                            [key]: event.target.checked ? option.on : 0,
+                          },
+                        })
+                      }
+                      style={{ width: 18, height: 18 }}
+                    />
+                    {option.label}
+                  </label>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ minHeight: 48, fontSize: 15 }}
+              disabled={busy || !report || !fits || days.length < 2 || report.rows_kept === 0}
+              onClick={run}
+            >
+              {stage === "running"
+                ? `Running… ${progressPct}%`
+                : result
+                  ? "Run again"
+                  : "Run simulation"}
+            </button>
+            {stage === "running" && (
+              <div
+                role="progressbar"
+                aria-valuenow={progressPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                style={{ height: 6, background: "#ecebe7", borderRadius: 3 }}
+              >
+                <div
+                  style={{
+                    width: `${progressPct}%`,
+                    height: 6,
+                    background: "#2a78d6",
+                    borderRadius: 3,
+                    transition: "width .2s",
+                  }}
+                />
+              </div>
+            )}
+            <p className="muted" style={{ margin: 0 }}>
+              Runs static, quarterly re-slot and Scentra on the same orders, inside this browser.
+              The same Python engine produces every number on this site.
+            </p>
+          </Step>
+          {error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          )}
+        </div>
+
+        <div
+          style={{
+            flex: "999 1 620px",
+            minWidth: 0,
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
+          }}
+        >
+          {result && file ? (
+            <Results result={result} fileName={file.name} />
+          ) : (
+            <section className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <h2>Try Scentra on your own warehouse</h2>
+              <p className="sub" style={{ fontSize: 14, lineHeight: 1.6 }}>
+                Describe your pick area, load a file of order lines (order id, product code, date)
+                and Scentra replays them twice: once on a static layout set from your learning
+                period, once healing a few moves each night. You get walking per order for both, a
+                quarterly re-slot for comparison, and tonight's move list as a CSV.
+              </p>
+              <p className="sub" style={{ fontSize: 14, lineHeight: 1.6 }}>
+                No file to hand? <strong>Use sample data</strong> loads twelve months of real orders
+                (Sep 2010 – Aug 2011, UCI Online Retail II) with everyday column names.
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ alignSelf: "flex-start", minHeight: 44 }}
+                disabled={busy}
+                onClick={useSample}
+              >
+                Use sample data
+              </button>
+              <p className="muted" style={{ margin: 0 }}>
+                Nothing is uploaded: the file is read and simulated by Python running in this tab
+                (Pyodide). Results are simulations, not measured savings.
+              </p>
+            </section>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+}
