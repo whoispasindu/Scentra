@@ -5,9 +5,10 @@ import typer
 
 from scentra import benchmark as bench
 from scentra import config, data, evidence, export, orders, runner, scenarios, tuning
-from scentra.custom import run_custom
+from scentra.custom import run_custom, start_notes
 from scentra.floorplan import FloorPlan, Layout
 from scentra.layout import DISPATCH_POSITIONS, Warehouse
+from scentra.locations import read_locations
 
 app = typer.Typer(
     help="Scentra: pheromone-guided slotting for an urban warehouse", no_args_is_help=True
@@ -269,6 +270,11 @@ def run_command(
     plan: Path | None = typer.Option(
         None, help="Floor plan JSON drawn in the app; replaces the rectangle options"
     ),
+    locations: Path | None = typer.Option(
+        None,
+        help="CSV of where products sit today (code, location, optional fixed); every policy "
+        "starts there and fixed products never move",
+    ),
     budget: int = typer.Option(10, "--K", help="Moves per night"),
     rho: float = typer.Option(0.02, help="Nightly fade rate"),
     theta: float = typer.Option(0.5, help="Swap threshold"),
@@ -295,9 +301,25 @@ def run_command(
         )
     )
     params = config.PlannerParams(rho=rho, theta=theta, budget=budget)
-    result = run_custom(lines, warehouse, params, split, seed, minutes_per_move, report)
+    start = None
+    if locations:
+        labels = [warehouse.label(slot) for slot in range(warehouse.n_slots)]
+        found = read_locations(locations.read_text(encoding="utf-8-sig"), labels)
+        typer.echo(
+            f"locations: {len(found.spec.slots):,} placed, {len(found.spec.fixed):,} fixed, "
+            f"{found.problem_count:,} lines skipped"
+        )
+        for problem in found.problems[:10]:
+            typer.echo(f"  {problem}")
+        start = found.spec
+    result = run_custom(
+        lines, warehouse, params, split, seed, minutes_per_move, report, start=start
+    )
+    for note in start_notes(result.start) if result.start else []:
+        typer.echo(note)
     typer.echo(f"learn before {result.split_date}, replay to {result.tonight_date} (simulated)")
     typer.echo(f"{'policy':<11}{'walk/order':>11}{'saved':>8}{'moves':>9}{'net h':>9}")
+    typer.echo(f"walking saved and net hours are versus {result.baseline}")
     for row in result.summary():
         typer.echo(
             f"{row['policy']:<11}{row['metres_per_order']:>11.1f}"

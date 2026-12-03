@@ -8,6 +8,7 @@ from pathlib import Path
 from scentra import config, scenarios
 from scentra.custom import StressOptions, run_custom
 from scentra.floorplan import layout_from_dict
+from scentra.locations import read_locations
 from scentra.orders import CleaningRules, ColumnMap, guess_columns, load_orders, read_table
 from scentra.workload import Workload
 
@@ -75,6 +76,25 @@ def check(path: str, filename: str, mapping_json: str, dayfirst: bool) -> str:
     return _json({"report": report.to_dict(), "days": days})
 
 
+def _labels(warehouse) -> list[str]:
+    return [warehouse.label(slot) for slot in range(warehouse.n_slots)]
+
+
+def check_locations(text: str, warehouse_json: str) -> str:
+    """Read a locations file against the warehouse's slot names; reports what was skipped and,
+    when orders are loaded, how many listed products appear in them."""
+    warehouse = layout_from_dict(json.loads(warehouse_json))
+    found = read_locations(text, _labels(warehouse))
+    report = found.to_dict()
+    report["slots"] = warehouse.n_slots
+    report["in_orders"] = None
+    if _lines:
+        lines, _ = next(iter(_lines.values()))
+        codes = {str(c).strip().upper() for c in lines["StockCode"].unique()}
+        report["in_orders"] = sum(code in codes for code, _ in found.spec.slots)
+    return _json(report)
+
+
 def run(path: str, filename: str, mapping_json: str, dayfirst: bool, settings_json: str, progress):
     """Compare static, quarterly and Scentra on the upload; returns results and the move CSV."""
     settings = json.loads(settings_json)
@@ -82,6 +102,8 @@ def run(path: str, filename: str, mapping_json: str, dayfirst: bool, settings_js
     warehouse = layout_from_dict(settings["warehouse"])
     params = config.PlannerParams(**settings["params"])
     stress = StressOptions(**settings.get("stress", {}))
+    locations = settings.get("locations")
+    start = read_locations(locations, _labels(warehouse)).spec if locations else None
     result = run_custom(
         lines,
         warehouse,
@@ -92,11 +114,12 @@ def run(path: str, filename: str, mapping_json: str, dayfirst: bool, settings_js
         report,
         stress,
         lambda policy, done, total: progress(policy, done, total),
+        start,
     )
     payload = result.to_dict()
     payload["report"] = report.to_dict()
     payload["move_list_csv"] = result.move_list_csv()
-    payload["orders_tested"] = result.results["static"].orders
+    payload["orders_tested"] = result.results[result.baseline].orders
     return _json(payload)
 
 

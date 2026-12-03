@@ -38,9 +38,30 @@ Routes and metres come from the engine's own S-shape routing on the replayed lay
 1. In the **Run** tab, either set aisles, bays, levels, sides, spacing and where dispatch is, or choose **Any shape** and draw your floor plan (see below).
 2. Load an order-lines file. One row per product per order is enough. You need an order id, a product code and a date; quantity and product name are optional.
 3. Check the column mapping. The check report lists rows kept and rows skipped, with the reason for each skipped row.
-4. Pick the learn/test split (default: the median day), the settings and any stress test (extra orders, lost scans, a blocked aisle), then press **Run**.
+4. Optional: load where your products are now (see below).
+5. Pick the learn/test split (default: the median day), the settings and any stress test (extra orders, lost scans, a blocked aisle), then press **Run**.
 
 A 12-month file of about 500,000 rows takes roughly 30 seconds on a laptop.
+
+### Where your products are now
+
+Without a locations file, every layout starts from an ABC layout learnt from your orders, which assumes the warehouse is already well ordered. Step 3, **Where products are now**, takes a CSV with one line per product: its code (as in the order file), optionally its name, the slot it sits in today, and an optional **fixed** column (`yes`, `x`, `1` or `true`):
+
+```
+code,name,location,fixed
+85123A,WHITE HANGING HEART T-LIGHT HOLDER,A01-B01-L1,
+22423,REGENCY CAKESTAND 3 TIER,A01-B01-L2,yes
+```
+
+Locations must use the warehouse's slot names: `A03-B12-L2` for a rectangle, or the location names of a drawn plan, so a site's own codes work once they are imported in the drawer. **Download every slot name** gives a template with every slot to fill in. The app checks the file at once and lists every skipped line with its reason (unknown slot name, two products in one slot, a product listed twice, a missing code).
+
+With a locations file:
+
+- every layout starts from your real layout, and a fourth line is added: **your current layout, unchanged**. Walking saved and net labour hours are measured against it;
+- the ABC and quarterly layouts first re-slot the whole warehouse, and those day-one moves are counted;
+- products marked fixed never move under any policy, and no other product is ever put in their slots. The planner skips them, so tonight's move list never includes them;
+- products in your orders but not in the file start in free slots chosen at random (seeded); listed products that never appear in the orders keep their slots, which count as taken;
+- tonight's move list uses your real locations.
 
 ### Warehouses of any shape
 
@@ -102,6 +123,7 @@ On macOS or Linux use `.venv/bin/python` instead of `.venv/Scripts/python.exe`. 
 python -m scentra check orders.csv
 python -m scentra run orders.csv --aisles 16 --dispatch left
 python -m scentra run orders.csv --plan main_floor.json --K 10 --rho 0.05 --theta 1.0
+python -m scentra run orders.csv --locations where_products_are.csv
 ```
 
 `check` prints the column mapping and the skip report. `run` compares static, quarterly and Scentra on your file and writes `results/custom/comparison.json` and `results/custom/moves_tonight.csv`. If a column is not detected, name it with `--order-id`, `--sku`, `--date`, `--quantity` or `--name`. Use `--dayfirst` for dates such as 31/12/2025. Run `python -m scentra run --help` for every warehouse and planner option. To match the settings tuned on year 1, add `--K 10 --rho 0.05 --theta 1.0`.

@@ -9,6 +9,7 @@ type Body =
   | Omit<Extract<Request, { type: "inspect" }>, "id">
   | Omit<Extract<Request, { type: "check" }>, "id">
   | Omit<Extract<Request, { type: "run" }>, "id">
+  | Omit<Extract<Request, { type: "locations" }>, "id">
   | Omit<Extract<Request, { type: "scenario" }>, "id">;
 
 class EngineClient {

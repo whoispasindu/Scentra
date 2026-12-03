@@ -52,8 +52,13 @@ export const TIPS: Record<PageId, Tip[]> = {
       text: "A CSV or Excel file with one row per product per order. It never leaves this browser.",
     },
     {
+      target: "run-step-3",
+      title: "3 · Where products are now (optional)",
+      text: "Upload where each product sits today, and mark products that must not move. Results then compare against your current layout.",
+    },
+    {
       target: "run-settings",
-      title: "3 · Settings (optional)",
+      title: "4 · Settings (optional)",
       text: "Change the planner or add stress tests. The defaults are tuned already.",
     },
     {

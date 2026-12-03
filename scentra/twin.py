@@ -4,9 +4,10 @@ from dataclasses import dataclass
 import numpy as np
 
 from scentra import config, pheromone, policies
-from scentra.constraints import Blockage, Constraints, ConstraintSpec, assign
+from scentra.constraints import Blockage, Constraints, ConstraintSpec, assign, assign_around
 from scentra.kpi import RunResult
 from scentra.layout import DEFAULT_WAREHOUSE, Warehouse, occupancy
+from scentra.locations import StartSpec
 from scentra.planner import Move, heal
 from scentra.routing import route_distances
 from scentra.workload import PickDay, Workload
@@ -62,6 +63,7 @@ class Twin:
         scan_loss: ScanLoss = NO_SCAN_LOSS,
         warehouse: Warehouse = DEFAULT_WAREHOUSE,
         constraints: ConstraintSpec | None = None,
+        start: StartSpec | None = None,
     ) -> None:
         if workload.n_skus > warehouse.n_slots:
             raise ValueError(
@@ -85,27 +87,36 @@ class Twin:
             }
         self.rng = np.random.default_rng(seed)
         self.reserve_fraction = workload.reserve_fraction(warehouse.n_slots)
-        self.slot_of = policies.initial_layout(
-            policy,
-            workload.n_skus,
-            workload.first_seen,
-            workload.history_counts,
-            self.reserve_fraction,
-            self.rng,
-            warehouse,
-            self.constraints,
-        )
         self.trail = np.zeros(workload.n_skus)
-        if policy == policies.SCENTRA:
-            self.trail = pheromone.build_trail(
-                workload.history_daily_counts, params.rho, workload.n_skus
-            )
         self.moves = 0
         self.emergency_moves = 0
         self.violations = 0
         self.blocked_picks = 0
         self.recent_counts: list[np.ndarray] = []
         self.last_reslot_month: str | None = None
+        self.start = start.build(workload.sku_codes, warehouse.n_slots) if start else None
+        self.locked = self.start.locked if self.start else None
+        self.start_moves = 0
+        if self.start is None:
+            self.slot_of = policies.initial_layout(
+                policy,
+                workload.n_skus,
+                workload.first_seen,
+                workload.history_counts,
+                self.reserve_fraction,
+                self.rng,
+                warehouse,
+                self.constraints,
+            )
+        else:
+            self.slot_of = self.start.slot_of.copy()
+            self.place_new_skus(workload.first_seen)
+            if policy in policies.RESLOT_AT_START:
+                self.start_moves = self.reslot(workload.history_counts.astype(float))
+        if policy == policies.SCENTRA:
+            self.trail = pheromone.build_trail(
+                workload.history_daily_counts, params.rho, workload.n_skus
+            )
 
     def place_new_skus(self, skus: np.ndarray) -> list[tuple[int, int]]:
         occupant = occupancy(self.slot_of, self.warehouse.n_slots)
@@ -114,6 +125,8 @@ class Twin:
             if self.slot_of[sku] >= 0:
                 continue
             free_mask = occupant < 0
+            if self.start is not None:
+                free_mask &= ~self.start.held
             if self.constraints is not None:
                 free_mask &= self.constraints.allowed(self.constraints.sku_class[sku])
             free = np.nonzero(free_mask)[0]
@@ -131,9 +144,23 @@ class Twin:
         previous = self.slot_of.copy()
         placed = np.nonzero(self.slot_of >= 0)[0]
         ranked = policies.rank_by_count(placed, counts)
-        self.slot_of = assign(
-            ranked, self.workload.n_skus, self.reserve_fraction, self.warehouse, self.constraints
-        )
+        if self.start is not None and self.locked is not None:
+            self.slot_of = assign_around(
+                ranked,
+                self.workload.n_skus,
+                self.warehouse,
+                self.constraints,
+                self.start.pinned,
+                self.locked,
+            )
+        else:
+            self.slot_of = assign(
+                ranked,
+                self.workload.n_skus,
+                self.reserve_fraction,
+                self.warehouse,
+                self.constraints,
+            )
         changed = int(((previous != self.slot_of) & (previous >= 0)).sum())
         self.moves += changed
         return changed
@@ -160,7 +187,12 @@ class Twin:
         assert self.constraints is not None
         rules = self.constraints
         geometry = self.warehouse.geometry
-        stranded = np.nonzero((self.slot_of >= 0) & rules.blocked[np.maximum(self.slot_of, 0)])[0]
+        locked = self.locked if self.locked is not None else np.zeros(self.warehouse.n_slots, bool)
+        stranded = np.nonzero(
+            (self.slot_of >= 0)
+            & rules.blocked[np.maximum(self.slot_of, 0)]
+            & ~locked[np.maximum(self.slot_of, 0)]
+        )[0]
         if len(stranded) == 0:
             return 0
         recent = self.recent_counts[-EVACUATION_DEMAND_DAYS:]
@@ -170,7 +202,7 @@ class Twin:
         moved = 0
 
         def best_free(sku: int) -> int | None:
-            open_slots = (occupant < 0) & rules.allowed(rules.sku_class[sku])
+            open_slots = (occupant < 0) & rules.allowed(rules.sku_class[sku]) & ~locked
             ordered = geometry.order[open_slots[geometry.order]]
             return int(ordered[0]) if len(ordered) else None
 
@@ -180,7 +212,7 @@ class Twin:
             target = None
             for slot in geometry.order:
                 slot = int(slot)
-                if not allowed[slot] or slot in settled:
+                if not allowed[slot] or slot in settled or locked[slot]:
                     continue
                 resident = int(occupant[slot])
                 if resident < 0:
@@ -228,6 +260,7 @@ class Twin:
             self.warehouse,
             self.constraints,
             self.params.retarget,
+            self.locked,
         )
         self.moves += sum(move.cost for move in moves)
         return moves
@@ -313,6 +346,9 @@ def simulate(
     warehouse: Warehouse = DEFAULT_WAREHOUSE,
     observer: DayObserver | None = None,
     constraints: ConstraintSpec | None = None,
+    start: StartSpec | None = None,
 ) -> RunResult:
     """Replay the test period under one policy and return its KPIs."""
-    return Twin(workload, policy, seed, params, scan_loss, warehouse, constraints).run(observer)
+    return Twin(workload, policy, seed, params, scan_loss, warehouse, constraints, start).run(
+        observer
+    )

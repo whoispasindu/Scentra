@@ -9,7 +9,9 @@ STATIC = "static"
 QUARTERLY = "quarterly"
 ORACLE_MONTH = "oracle_month"
 SCENTRA = "scentra"
+CURRENT = "current"
 POLICIES = (RANDOM, STATIC, QUARTERLY, ORACLE_MONTH, SCENTRA)
+RESLOT_AT_START = (STATIC, QUARTERLY)
 
 
 def rank_by_count(skus: np.ndarray, counts: np.ndarray) -> np.ndarray:

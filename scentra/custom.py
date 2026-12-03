@@ -10,12 +10,14 @@ from scentra import config, policies
 from scentra.constraints import Blockage, ConstraintSpec, SlotBlockage
 from scentra.floorplan import FloorPlan, Layout
 from scentra.kpi import RunResult, net_labour_hours, walking_hours_saved
+from scentra.locations import StartSpec
 from scentra.orders import CheckReport
 from scentra.stress import add_extra_orders
 from scentra.twin import DayRecord, ScanLoss, Twin
 from scentra.workload import Workload, build_workload
 
 COMPARED_POLICIES = (policies.STATIC, policies.QUARTERLY, policies.SCENTRA)
+FROM_CURRENT_POLICIES = (policies.CURRENT, *COMPARED_POLICIES)
 MOVE_LIST_COLUMNS = (
     "order",
     "sku",
@@ -43,19 +45,27 @@ class CustomRun:
     tonight: list[dict]
     tonight_date: str | None
     warnings: list[str] = field(default_factory=list)
+    start_moves: dict[str, int] = field(default_factory=dict)
+    start: dict | None = None
+
+    @property
+    def baseline(self) -> str:
+        """The policy every other one is compared with: the site's current layout when known."""
+        return policies.CURRENT if policies.CURRENT in self.results else policies.STATIC
 
     def summary(self) -> list[dict]:
-        static = self.results[policies.STATIC]
+        base = self.results[self.baseline]
         rows = []
         for policy, result in self.results.items():
             rows.append(
                 {
                     "policy": policy,
                     "metres_per_order": result.metres_per_order,
-                    "walking_saved_pct": 100 * (1 - result.total_metres / static.total_metres),
+                    "walking_saved_pct": 100 * (1 - result.total_metres / base.total_metres),
                     "moves": result.moves,
-                    "walking_hours_saved": walking_hours_saved(static, result),
-                    "net_labour_hours": net_labour_hours(static, result, self.minutes_per_move),
+                    "start_moves": self.start_moves.get(policy, 0),
+                    "walking_hours_saved": walking_hours_saved(base, result),
+                    "net_labour_hours": net_labour_hours(base, result, self.minutes_per_move),
                 }
             )
         return rows
@@ -70,6 +80,8 @@ class CustomRun:
             },
             "split_date": self.split_date,
             "seed": self.seed,
+            "baseline": self.baseline,
+            "start": self.start,
             "minutes_per_move": self.minutes_per_move,
             "walking_speed_mps": config.WALKING_SPEED_MPS,
             "summary": self.summary(),
@@ -147,6 +159,25 @@ class StressOptions:
 Progress = Callable[[str, int, int], None]
 
 
+def start_notes(summary: dict) -> list[str]:
+    """Plain-language notes on how the locations file set the starting layout."""
+    notes = [
+        f"Every layout starts from your locations file: {summary['listed_in_orders']:,} products "
+        f"at their listed locations, {summary['fixed']:,} of them fixed and never moved."
+    ]
+    if summary["unlisted"]:
+        notes.append(
+            f"{summary['unlisted']:,} products in your orders are not in the locations file; "
+            "they start in free slots chosen at random (seeded)."
+        )
+    if summary["not_in_orders"]:
+        notes.append(
+            f"{summary['not_in_orders']:,} listed products never appear in the orders; their "
+            "slots are treated as taken and never used."
+        )
+    return notes
+
+
 def blockage_for(
     workload: Workload, warehouse: Layout, picking_days: int
 ) -> Blockage | SlotBlockage:
@@ -170,8 +201,12 @@ def run_custom(
     report: CheckReport | None = None,
     stress: StressOptions = StressOptions(),
     progress: Progress | None = None,
+    start: StartSpec | None = None,
 ) -> CustomRun:
-    """Learn from lines before split_date, replay the rest under each compared policy."""
+    """Learn from lines before split_date, replay the rest under each compared policy.
+
+    With start (where products sit today), every policy begins from that layout, the site's
+    current layout never changing becomes the baseline, and fixed products never move."""
     split = split_date or default_split(lines)
     workload = build_workload(lines, split)
     if len(workload.history_skus) == 0:
@@ -192,10 +227,12 @@ def run_custom(
     scan_loss = ScanLoss(rate=stress.scan_loss) if stress.scan_loss else ScanLoss()
     warnings = (list(report.warnings) if report else []) + stress.notes()
     results: dict[str, RunResult] = {}
+    start_moves: dict[str, int] = {}
+    start_summary: dict | None = None
     last: dict[str, object] = {}
     n_days = len(workload.test_dates)
 
-    for policy in COMPARED_POLICIES:
+    for policy in FROM_CURRENT_POLICIES if start else COMPARED_POLICIES:
         counter = {"day": 0}
 
         def observe(twin: Twin, record: DayRecord, policy: str = policy, counter=counter) -> None:
@@ -213,8 +250,14 @@ def run_custom(
             scan_loss if policy == policies.SCENTRA else ScanLoss(),
             warehouse,
             constraint,
+            start,
         )
+        start_moves[policy] = twin.start_moves
+        if twin.start is not None and start_summary is None:
+            start_summary = twin.start.summary(workload.first_seen)
         results[policy] = twin.run(observe)
+    if start_summary is not None:
+        warnings = warnings + start_notes(start_summary)
     record = last.get("record")
     tonight = (
         describe_moves(workload, warehouse, record, last["trail"])
@@ -231,4 +274,6 @@ def run_custom(
         tonight=tonight,
         tonight_date=record.day.date if isinstance(record, DayRecord) else None,
         warnings=warnings,
+        start_moves=start_moves,
+        start=start_summary,
     )

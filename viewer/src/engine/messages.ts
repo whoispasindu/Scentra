@@ -39,13 +39,17 @@ export interface RunSettings {
   seed: number;
   minutes_per_move: number;
   stress: { extra_orders: number; scan_loss: number; block_days: number };
+  locations?: string | null;
 }
 
+export type Policy = "current" | "static" | "quarterly" | "scentra";
+
 export interface PolicySummary {
-  policy: "static" | "quarterly" | "scentra";
+  policy: Policy;
   metres_per_order: number;
   walking_saved_pct: number;
   moves: number;
+  start_moves: number;
   walking_hours_saved: number;
   net_labour_hours: number;
 }
@@ -63,7 +67,27 @@ export interface TonightMove {
   moves: number;
 }
 
+export interface StartSummary {
+  listed_in_orders: number;
+  fixed: number;
+  not_in_orders: number;
+  unlisted: number;
+}
+
+export interface LocationsCheck {
+  lines: number;
+  placed: number;
+  fixed: number;
+  problems: string[];
+  problem_count: number;
+  columns: Record<"code" | "name" | "location" | "fixed", string | null>;
+  slots: number;
+  in_orders: number | null;
+}
+
 export interface RunResult {
+  baseline: "current" | "static";
+  start: StartSummary | null;
   split_date: string;
   minutes_per_move: number;
   summary: PolicySummary[];
@@ -90,6 +114,12 @@ export type Request =
   | { id: number; type: "inspect"; name: string; bytes: ArrayBuffer }
   | { id: number; type: "check"; mapping: Mapping; dayfirst: boolean }
   | { id: number; type: "run"; mapping: Mapping; dayfirst: boolean; settings: RunSettings }
+  | {
+      id: number;
+      type: "locations";
+      text: string;
+      warehouse: RectangleSpec | FloorPlanSpec;
+    }
   | { id: number; type: "scenario"; scenario: string; seeds: number[]; dataBase: string };
 
 export type Reply =

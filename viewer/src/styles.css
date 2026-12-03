@@ -3830,3 +3830,60 @@ a.btn {
     max-width: calc(100% - 120px);
   }
 }
+
+.locations-drop {
+  border: 1.5px dashed #c9c8c2;
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.locations-name {
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.locations-report {
+  background: #f7f7f5;
+  border: 1px solid #ecebe7;
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.locations-report p {
+  margin: 0;
+}
+
+.locations-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.locations-stats div {
+  display: flex;
+  flex-direction: column;
+}
+
+.locations-stats strong {
+  font-size: 18px;
+}
+
+.locations-problems {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--warn);
+}

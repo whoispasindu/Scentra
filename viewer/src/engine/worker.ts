@@ -10,6 +10,7 @@ const REPLAY_FILES = ["workload.npz", "workload_validation.npz"];
 interface PyModule {
   inspect_file: (path: string, name: string) => string;
   check: (path: string, name: string, mapping: string, dayfirst: boolean) => string;
+  check_locations: (text: string, warehouse: string) => string;
   run: (
     path: string,
     name: string,
@@ -61,6 +62,8 @@ async function handle(request: Request): Promise<unknown> {
   if (request.type === "init") return init(request.bundleUrl);
   if (!pyodide || !engine) throw new Error("engine not loaded");
   if (request.type === "scenario") return scenario(pyodide, engine, request);
+  if (request.type === "locations")
+    return JSON.parse(engine.check_locations(request.text, JSON.stringify(request.warehouse)));
   if (request.type === "inspect") {
     const name = request.name.replace(/[^\w.-]/g, "_");
     if (/\.xlsx?$|\.xlsm$/i.test(name)) {

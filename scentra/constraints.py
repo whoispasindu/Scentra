@@ -170,3 +170,32 @@ def constrained_random_layout(
 ) -> np.ndarray:
     """Random layout: each SKU takes the next slot in a random permutation its class allows."""
     return constrained_assign(first_seen, n_skus, permutation, constraints)
+
+
+def assign_around(
+    ranked_skus: np.ndarray,
+    n_skus: int,
+    warehouse: Warehouse,
+    constraints: "Constraints | None",
+    pinned: np.ndarray,
+    locked: np.ndarray,
+) -> np.ndarray:
+    """Re-slot every movable product best-first around fixed products and locked slots, keeping
+    the spare slots spread across slot quality. pinned holds each fixed product's slot, else -1."""
+    movable = ranked_skus[pinned[ranked_skus] < 0]
+    order = warehouse.geometry.order
+    open_order = order[~locked[order]]
+    spare = max(0, len(open_order) - len(movable))
+    keep = np.ones(len(open_order), dtype=bool)
+    if len(open_order):
+        keep[reserve_positions(len(open_order), spare / len(open_order))] = False
+    usable = open_order[keep]
+    if constraints is None:
+        slot_of = np.full(n_skus, -1)
+        placed = min(len(movable), len(usable))
+        slot_of[movable[:placed]] = usable[:placed]
+    else:
+        slot_of = constrained_assign(movable, n_skus, usable, constraints)
+    fixed = pinned >= 0
+    slot_of[fixed] = pinned[fixed]
+    return slot_of

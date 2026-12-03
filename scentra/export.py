@@ -25,6 +25,7 @@ ENGINE_MODULES = (
     "config",
     "layout",
     "floorplan",
+    "locations",
     "routing",
     "pheromone",
     "planner",

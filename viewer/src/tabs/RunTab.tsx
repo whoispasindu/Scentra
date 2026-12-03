@@ -1,15 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dataUrl, type Index } from "../data";
 import { engine } from "../engine/client";
-import type { CheckResult, Inspection, Mapping, RunResult, RunSettings } from "../engine/messages";
+import type {
+  CheckResult,
+  Inspection,
+  LocationsCheck,
+  Mapping,
+  Policy,
+  RunResult,
+  RunSettings,
+} from "../engine/messages";
 import { int, monthName, shortDate, signed } from "../lib/format";
 import WarehousePreview from "../components/WarehousePreview";
 import FloorPlanEditor from "../components/FloorPlanEditor";
 import FileGuide from "../components/FileGuide";
-import { toCsv, withLabels } from "../lib/naming";
+import { generateLabels, toCsv, withLabels } from "../lib/naming";
+import LocationsStep, { type LocationsFile } from "../components/LocationsStep";
 import PlanPreview from "../components/PlanCanvas";
 import { analyse, fromRectangle, type FloorPlanSpec, type RectangleSpec } from "../lib/floorplan";
-import { slotCount } from "../lib/layout";
+import { label, slotCount } from "../lib/layout";
 import { href } from "../route";
 import { NEXT_STEPS } from "../lib/tour";
 import { AnimatedNumber, More } from "../components/Motion";
@@ -21,11 +30,21 @@ const FIELDS: { key: keyof Mapping; label: string; required: boolean }[] = [
   { key: "quantity", label: "Quantity (optional)", required: false },
   { key: "name", label: "Product name (optional)", required: false },
 ];
-const POLICY_NAMES = {
+const POLICY_NAMES: Record<Policy, string> = {
+  current: "Your current layout",
   static: "Static ABC layout",
   quarterly: "Quarterly full re-slot",
   scentra: "Scentra",
 };
+
+function policyName(policy: Policy, baseline: RunResult["baseline"]): string {
+  if (baseline === "current" && policy === "static") return "ABC re-slot once, then static";
+  if (baseline === "current" && policy === "current") return "Your current layout, unchanged";
+  return POLICY_NAMES[policy];
+}
+
+const baselineName = (baseline: RunResult["baseline"]) =>
+  baseline === "current" ? "your current layout" : "static";
 const SAMPLE_NAME = "sample_orders.csv.gz";
 const ORDER_EXAMPLE = [
   ["Order No", "Item Code", "Item Name", "Qty", "Order Date"],
@@ -127,7 +146,8 @@ function MonthlyChart({ result }: { result: RunResult }) {
   const series = result.monthly_metres_per_order;
   const months = Object.keys(series.static ?? {}).sort();
   if (months.length < 2) return null;
-  const values = months.flatMap((m) => ["static", "quarterly", "scentra"].map((p) => series[p][m]));
+  const shown = Object.keys(series);
+  const values = months.flatMap((m) => shown.map((p) => series[p][m]));
   const lo = Math.floor(Math.min(...values) / 20) * 20;
   const hi = Math.ceil(Math.max(...values) / 20) * 20;
   const x = (i: number) => 60 + (i * 560) / (months.length - 1);
@@ -154,6 +174,15 @@ function MonthlyChart({ result }: { result: RunResult }) {
             </text>
           </g>
         ))}
+        {series.current && (
+          <polyline
+            points={line("current")}
+            fill="none"
+            stroke="#c2c4c9"
+            strokeWidth={2}
+            strokeDasharray="2 4"
+          />
+        )}
         <polyline points={line("static")} fill="none" stroke="#8a8d94" strokeWidth={2} />
         <polyline
           points={line("quarterly")}
@@ -190,7 +219,7 @@ function MonthlyChart({ result }: { result: RunResult }) {
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ width: 22, height: 2, background: "#8a8d94" }} />
-          Static
+          {series.current ? "ABC once, then static" : "Static"}
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <svg width="22" height="4" aria-hidden="true">
@@ -206,6 +235,22 @@ function MonthlyChart({ result }: { result: RunResult }) {
           </svg>
           Quarterly re-slot
         </span>
+        {series.current && (
+          <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <svg width="22" height="4" aria-hidden="true">
+              <line
+                x1="0"
+                y1="2"
+                x2="22"
+                y2="2"
+                stroke="#c2c4c9"
+                strokeWidth="2"
+                strokeDasharray="2 4"
+              />
+            </svg>
+            Your current layout
+          </span>
+        )}
       </div>
     </div>
   );
@@ -215,7 +260,8 @@ function Results({ result, fileName }: { result: RunResult; fileName: string }) 
   const by = Object.fromEntries(result.summary.map((s) => [s.policy, s]));
   const scentra = by.scentra;
   const quarterly = by.quarterly;
-  const staticRow = by.static;
+  const baseRow = by[result.baseline];
+  const against = baselineName(result.baseline);
   const used = result.tonight.reduce((sum, m) => sum + m.moves, 0);
   return (
     <>
@@ -256,8 +302,8 @@ function Results({ result, fileName }: { result: RunResult; fileName: string }) 
               <small>m</small>
             </div>
             <div className="delta">
-              {signed(-scentra.walking_saved_pct, 1)}% vs static{" "}
-              {Math.round(staticRow.metres_per_order)} m
+              {signed(-scentra.walking_saved_pct, 1)}% vs {against}{" "}
+              {Math.round(baseRow.metres_per_order)} m
             </div>
           </div>
           <div className="kpi">
@@ -284,7 +330,9 @@ function Results({ result, fileName }: { result: RunResult; fileName: string }) 
                 <tr>
                   <th>Layout policy</th>
                   <th style={{ textAlign: "right" }}>Walk / order</th>
-                  <th style={{ textAlign: "right" }}>vs static</th>
+                  <th style={{ textAlign: "right" }}>
+                    vs {result.baseline === "current" ? "current" : "static"}
+                  </th>
                   <th style={{ textAlign: "right" }}>Moves</th>
                   <th style={{ textAlign: "right" }}>Net hours</th>
                 </tr>
@@ -298,12 +346,19 @@ function Results({ result, fileName }: { result: RunResult; fileName: string }) 
                       fontWeight: s.policy === "scentra" ? 700 : 400,
                     }}
                   >
-                    <td>{POLICY_NAMES[s.policy]}</td>
+                    <td>{policyName(s.policy, result.baseline)}</td>
                     <td style={{ textAlign: "right" }}>{s.metres_per_order.toFixed(1)} m</td>
                     <td style={{ textAlign: "right" }}>
-                      {s.policy === "static" ? "—" : `${signed(-s.walking_saved_pct, 1)}%`}
+                      {s.policy === result.baseline ? "—" : `${signed(-s.walking_saved_pct, 1)}%`}
                     </td>
-                    <td style={{ textAlign: "right" }}>{int(s.moves)}</td>
+                    <td style={{ textAlign: "right" }}>
+                      {int(s.moves)}
+                      {s.start_moves > 0 && (
+                        <div className="muted" style={{ fontWeight: 400 }}>
+                          {int(s.start_moves)} on day one
+                        </div>
+                      )}
+                    </td>
                     <td
                       style={{
                         textAlign: "right",
@@ -323,8 +378,10 @@ function Results({ result, fileName }: { result: RunResult; fileName: string }) 
             </table>
           </div>
           <p className="muted" style={{ margin: "8px 0 0" }}>
-            Net hours = walking hours saved minus moves × {result.minutes_per_move} min
-            (assumption).
+            Net hours = walking hours saved versus {against}, minus moves ×{" "}
+            {result.minutes_per_move} min (assumption).
+            {result.baseline === "current" &&
+              " The ABC and quarterly layouts first re-slot your whole warehouse; those moves count."}
           </p>
         </More>
         {result.warnings.length > 0 && (
@@ -426,7 +483,9 @@ function Results({ result, fileName }: { result: RunResult; fileName: string }) 
           )}
         </div>
         <More summary="How to read locations">
-          A03-B21-R3 is aisle 3, bay 21, right side, level 3.
+          {result.baseline === "current"
+            ? "Locations are your slot names. Products marked fixed in your locations file never appear here."
+            : "A03-B21-R3 is aisle 3, bay 21, right side, level 3."}
         </More>
       </section>
     </>
@@ -482,6 +541,9 @@ export default function RunTab({ index }: { index: Index }) {
   );
   const [result, setResult] = useState<RunResult | null>(null);
   const [orderGuide, setOrderGuide] = useState(false);
+  const [locations, setLocations] = useState<LocationsFile | null>(null);
+  const [locCheck, setLocCheck] = useState<{ key: string; check: LocationsCheck } | null>(null);
+  const [locError, setLocError] = useState<{ key: string; message: string } | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
   const [shape, setShape] = useState<Shape>("rectangle");
   const [floor, setFloor] = useState<FloorPlanSpec | null>(null);
@@ -521,6 +583,42 @@ export default function RunTab({ index }: { index: Index }) {
   );
 
   const fullWarehouse = { ...index.warehouse, ...settings.warehouse };
+  const engineWarehouse = useMemo(
+    () => (usePlan ? withLabels(floor) : settings.warehouse),
+    [usePlan, floor, settings.warehouse],
+  );
+  const slotNames = useMemo(() => {
+    if (usePlan) return generateLabels(floor);
+    const meta = { ...index.warehouse, ...settings.warehouse };
+    return Array.from({ length: slotCount(meta) }, (_, s) => label(meta, s));
+  }, [usePlan, floor, index.warehouse, settings.warehouse]);
+  const locKey = locations
+    ? `${locations.name}|${locations.text.length}|${JSON.stringify(engineWarehouse)}|${check ? "orders" : ""}`
+    : "";
+  const locationsCheck = locCheck?.key === locKey ? locCheck.check : null;
+  const locationsError = locError?.key === locKey ? locError.message : null;
+
+  useEffect(() => {
+    if (!locations) return;
+    let active = true;
+    const key = locKey;
+    engine
+      .init()
+      .then(() =>
+        engine.request<LocationsCheck>({
+          type: "locations",
+          text: locations.text,
+          warehouse: engineWarehouse,
+        }),
+      )
+      .then(
+        (found) => active && setLocCheck({ key, check: found }),
+        (e: Error) => active && setLocError({ key, message: e.message }),
+      );
+    return () => {
+      active = false;
+    };
+  }, [locations, engineWarehouse, locKey]);
   const slots = usePlan ? planInfo.slots : slotCount(fullWarehouse);
   const planProblem = usePlan && planInfo.problems.length ? planInfo.problems[0] : null;
   const report = check?.report;
@@ -623,8 +721,9 @@ export default function RunTab({ index }: { index: Index }) {
         dayfirst: useDayfirst,
         settings: {
           ...settings,
-          warehouse: usePlan ? withLabels(floor) : settings.warehouse,
+          warehouse: engineWarehouse,
           split,
+          locations: locations?.text ?? null,
         },
       });
       setResult(found);
@@ -640,25 +739,36 @@ export default function RunTab({ index }: { index: Index }) {
 
   const progressPct = useMemo(() => {
     if (!progress) return 0;
-    const order = ["static", "quarterly", "scentra"].indexOf(progress.policy);
-    return Math.round((100 * (order + progress.done / progress.total)) / 3);
-  }, [progress]);
+    const policies = locations
+      ? ["current", "static", "quarterly", "scentra"]
+      : ["static", "quarterly", "scentra"];
+    const order = policies.indexOf(progress.policy);
+    return Math.round((100 * (order + progress.done / progress.total)) / policies.length);
+  }, [progress, locations]);
 
   const busy = stage === "loading" || stage === "running";
-  const ready = !!report && fits && days.length >= 2 && report.rows_kept > 0 && !planProblem;
+  const ready =
+    !!report &&
+    fits &&
+    days.length >= 2 &&
+    report.rows_kept > 0 &&
+    !planProblem &&
+    !(locations && (locationsError || !locationsCheck));
   const blocker = planProblem
     ? `Floor plan: ${planProblem}`
-    : !file
-      ? "Load an order file or run on the sample"
-      : stage === "mapping"
-        ? "Match the columns in step 2, then check rows"
-        : report && !fits
-          ? `${int(report.skus)} products need more than ${int(slots)} slots: enlarge step 1`
-          : report && report.rows_kept === 0
-            ? "No usable rows: check the column mapping"
-            : report && days.length < 2
-              ? "Need at least two picking days"
-              : null;
+    : locations && locationsError
+      ? `Locations file: ${locationsError}`
+      : !file
+        ? "Load an order file or run on the sample"
+        : stage === "mapping"
+          ? "Match the columns in step 2, then check rows"
+          : report && !fits
+            ? `${int(report.skus)} products need more than ${int(slots)} slots: enlarge step 1`
+            : report && report.rows_kept === 0
+              ? "No usable rows: check the column mapping"
+              : report && days.length < 2
+                ? "Need at least two picking days"
+                : null;
 
   return (
     <main className="main">
@@ -1111,9 +1221,28 @@ export default function RunTab({ index }: { index: Index }) {
             )}
           </Step>
 
+          <Step n={3} title="Where products are now" aside={<span className="chip">optional</span>}>
+            <LocationsStep
+              labels={slotNames}
+              value={locations}
+              check={locationsCheck}
+              checking={!!locations && !locationsCheck && !locationsError}
+              error={locationsError}
+              busy={busy}
+              onChoose={(next) => {
+                setLocations(next);
+                setResult(null);
+              }}
+              onClear={() => {
+                setLocations(null);
+                setResult(null);
+              }}
+            />
+          </Step>
+
           <details className="card advanced" data-tip="run-settings">
             <summary>
-              <span className="badge-num">3</span>
+              <span className="badge-num">4</span>
               <span className="advanced-title">Settings</span>
               <span className="muted">optional · periods, planner, stress tests</span>
             </summary>
@@ -1318,8 +1447,7 @@ export default function RunTab({ index }: { index: Index }) {
           {stage === "running" ? (
             <>
               <span>
-                Replaying{" "}
-                {progress ? POLICY_NAMES[progress.policy as keyof typeof POLICY_NAMES] : "orders"}…{" "}
+                Replaying {progress ? POLICY_NAMES[progress.policy as Policy] : "orders"}…{" "}
                 {progressPct}%
               </span>
               <span className="bar">
@@ -1329,10 +1457,16 @@ export default function RunTab({ index }: { index: Index }) {
           ) : stage === "loading" ? (
             <span>{status}…</span>
           ) : result && stage === "done" ? (
-            <span>
-              Scentra walks {Math.abs(result.summary[2].walking_saved_pct).toFixed(1)}%{" "}
-              {result.summary[2].walking_saved_pct >= 0 ? "less" : "more"} than static (simulated)
-            </span>
+            (() => {
+              const scentra = result.summary.find((s) => s.policy === "scentra")!;
+              return (
+                <span>
+                  Scentra walks {Math.abs(scentra.walking_saved_pct).toFixed(1)}%{" "}
+                  {scentra.walking_saved_pct >= 0 ? "less" : "more"} than{" "}
+                  {baselineName(result.baseline)} (simulated)
+                </span>
+              );
+            })()
           ) : (
             <span className={blocker ? "muted" : undefined}>{blocker ?? "Ready to run"}</span>
           )}
