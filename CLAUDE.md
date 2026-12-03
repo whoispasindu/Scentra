@@ -40,7 +40,7 @@ Python 3.11+, numpy, pandas, openpyxl, pyarrow, typer, fastapi, uvicorn, scipy, 
 
 ## Model specification (summary)
 
-- Layout: 4,800 slots = 20 aisles x 30 bays x 8 slots. AISLE_PITCH 4.0, BAY_W 1.2, CROSS 2.0, L_TRAV 38.0, X_DEPOT 38.0, DEPOT_OFFSET 3.0. `cost(s) = 2|x - X_DEPOT| + y/10`; `SLOT_ORDER = argsort(cost, stable)`.
+- Layout: `scentra.layout.Warehouse` (configurable: aisles, bays, levels, sides, spacing, dispatch left/centre/right). Its defaults are the reference layout: 4,800 slots = 20 aisles x 30 bays x 8 slots, pitch 4.0, bay 1.2, cross aisle 2.0, traverse 38.0, dispatch x 38.0, depot offset 3.0. `cost(s) = 2|x - x_dispatch| + y/10`; slot order = `argsort(cost, stable)`.
 - Routing: S-shape over the aisles an order touches. Odd aisle counts use the far-aisle return leg.
 - Policies (all start 1 Dec 2010, year 1 is before that): random, static, quarterly (re-slot on the first picking day of Mar/Jun/Sep/Dec 2011 ranked by the last 75 picking days), oracle_month (hindsight, monthly), scentra (nightly healing planner).
 - New SKUs take a seeded random free slot on first appearance, in ascending SKU index.
@@ -60,8 +60,16 @@ Python 3.11+, numpy, pandas, openpyxl, pyarrow, typer, fastapi, uvicorn, scipy, 
 ```
 uv venv --python 3.12 .venv
 uv pip install --python .venv/Scripts/python.exe -e ".[dev]"
-scentra data fetch
-scentra benchmark --seeds 1
+python -m scentra data fetch           # download, clean, validate counts
+python -m scentra benchmark --seeds 1-5
+python -m scentra sweep --K 2,5,10,20,40,80
+python -m scentra data evidence
+python -m scentra check FILE           # any order-lines CSV/XLSX: column mapping + skip report
+python -m scentra run FILE --aisles 16 --dispatch left   # own data: static vs quarterly vs Scentra
 pytest
 ruff check . && ruff format --check .
 ```
+
+- The replay engine (layout, routing, pheromone, planner, policies, twin, workload, runner) must import with numpy alone, because it runs in the browser through Pyodide. pandas is only for loading data.
+- On this Windows machine, run Python through `.venv/Scripts/python.exe -m ...`; Application Control blocks the `scentra.exe` launcher. If a copied venv is blocked, recreate it.
+- The build plan and phase status are in `docs/PLAN.md`.

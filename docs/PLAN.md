@@ -80,7 +80,7 @@ The report and video lead with **N1 (normal)** and **X1 plus X2 (stress and exce
 
 The data pipeline, a faithful port of `sim.py`, and the golden numbers (seed 1 to two decimals, 5-seed means), with 38 tests.
 
-### Phase 1: Engine hardening (Wed 2 – Thu 3 Dec)
+### Phase 1: Engine hardening (Wed 2 – Thu 3 Dec) ✅ done 3 Dec
 
 - Recreate the venv at the new repo path (`Desktop/Projects/Scentra`). The copied one points at the old OneDrive path, and Windows Application Control blocks its `python.exe`.
 - **Configurable warehouse.** Replace the fixed layout constants with a `Warehouse` object: aisles, bays, levels, sides, aisle pitch, bay width, cross-aisle width, and dispatch at front-left, front-centre or front-right. Cost, `SLOT_ORDER`, routing, labels and the reserve all derive from it. The defaults equal today's constants, so the golden test must still pass unchanged.
@@ -89,6 +89,12 @@ The data pipeline, a faithful port of `sim.py`, and the golden numbers (seed 1 t
 - An event hook records nightly moves, placements and per-order distances (for the export and the move plan).
 - `scentra sweep` and `scentra data evidence`. Parallel runs. CI with ruff and pytest on a small fixture.
 - **Exit:** the golden and sweep numbers are unchanged, CI is green, and the engine imports with numpy alone.
+- **Result:**
+  - Golden, sweep and evidence numbers reproduce exactly; 74 tests pass.
+  - The full 5-seed benchmark takes 4 s, down from 13 s.
+  - `scentra check` and `scentra run` work on a renamed, day-first CSV with a 16-aisle, left-dispatch layout.
+  - CI cannot run yet because there is no GitHub remote.
+- **Spec conflict:** `sim.py` also re-slots quarterly on the first picking day after 15 Dec 2010, not only in Mar, Jun, Sep and Dec 2011 as the brief says. We follow the code, as rule 8 requires. That extra December re-slot is part of the 21,065 quarterly moves.
 
 ### Phase 2: Scenarios and tuning (Fri 4 – Sun 6 Dec)
 
