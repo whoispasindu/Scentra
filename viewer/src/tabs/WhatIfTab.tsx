@@ -77,7 +77,7 @@ export default function WhatIfTab({ index }: { index: Index }) {
         <section
           className="card"
           style={{
-            flex: "1 1 300px",
+            flex: "1 1 280px",
             minWidth: 0,
             display: "flex",
             flexDirection: "column",
@@ -173,7 +173,7 @@ export default function WhatIfTab({ index }: { index: Index }) {
             viewBox="0 0 720 380"
             role="img"
             aria-label={`Net labour hours by moves per night at 2, ${minutes} and 10 minutes per move`}
-            style={{ width: "100%", height: "auto" }}
+            style={{ width: "100%", height: "auto", maxHeight: 400 }}
           >
             {ticks.map((t) => (
               <g key={t}>
@@ -285,14 +285,19 @@ export default function WhatIfTab({ index }: { index: Index }) {
         </section>
         <div
           style={{
-            flex: "1 1 340px",
+            flex: "1 1 100%",
             minWidth: 0,
             display: "flex",
-            flexDirection: "column",
-            gap: 14,
+            flexWrap: "wrap",
+            alignItems: "stretch",
+            gap: 22,
           }}
         >
-          <section className="notice" style={{ padding: "20px 22px" }} aria-label="Recommendation">
+          <section
+            className="notice"
+            style={{ flex: "1 1 320px", padding: "24px 28px" }}
+            aria-label="Recommendation"
+          >
             <div style={{ fontSize: 13, fontWeight: 600, color: "#1c5cab" }}>Recommended</div>
             <div className="metric" style={{ fontSize: 34, marginTop: 4 }}>
               {rec.chosen ? `K = ${rec.chosen.K}` : "Stay static"}
@@ -305,7 +310,11 @@ export default function WhatIfTab({ index }: { index: Index }) {
             )}
             <More summary="Why this budget">{text}</More>
           </section>
-          <section className="card" aria-label="Results by move budget">
+          <section
+            className="card"
+            style={{ flex: "2 1 520px", minWidth: 0 }}
+            aria-label="Results by move budget"
+          >
             <table className="table">
               <thead>
                 <tr>

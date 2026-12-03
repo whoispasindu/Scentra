@@ -421,7 +421,7 @@ export default function TestsTab() {
             <div
               key={`${filter}-${s.id}`}
               className="reveal"
-              style={{ animationDelay: `${i * 50}ms`, display: "flex" }}
+              style={{ animationDelay: `${i * 50}ms`, display: "flex", flexDirection: "column" }}
             >
               <Card s={s} {...cardProps(s)} />
             </div>

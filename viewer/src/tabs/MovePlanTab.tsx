@@ -121,18 +121,15 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
   const products = moves.flatMap((m) => (m.partner_sku ? [m.sku, m.partner_sku] : [m.sku]));
   const distinct = new Set(products).size;
   const checks = [
-    { ok: total <= p.budget, text: `Within tonight's budget: ${total} of ${p.budget} moves` },
+    { ok: total <= p.budget, text: `Within budget: ${total} of ${p.budget} moves` },
     {
       ok: minRatio === null || minRatio > 1 + p.theta,
       text:
         minRatio === null
-          ? "No swaps tonight, only moves into empty slots"
-          : `Every swap clears the threshold: moving trail > ${1 + p.theta} × partner's trail (lowest ${minRatio.toFixed(2)}×)`,
+          ? "No swaps, only moves into empty slots"
+          : `Every swap is at least ${1 + p.theta}× busier (lowest ${minRatio.toFixed(2)}×)`,
     },
-    {
-      ok: distinct === products.length,
-      text: `No product moves twice tonight (${distinct} different products)`,
-    },
+    { ok: distinct === products.length, text: "No product moves twice tonight" },
   ];
   const toggle = (n: number) =>
     setWorkflow({
@@ -143,91 +140,82 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
     });
   return (
     <main className="main">
-      <div className="row" style={{ alignItems: "stretch" }}>
-        <section
-          className="card grow"
-          style={{ display: "flex", flexDirection: "column", gap: 18 }}
-          aria-label="Tonight's move plan"
-        >
-          <div
-            style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 12 }}
+      <section className="card plan-head" aria-label="Tonight's move plan">
+        <div>
+          <h2>Tonight's move plan</h2>
+          <p className="sub">Built from today's picks</p>
+        </div>
+        <div className="plan-metrics">
+          <div>
+            <div className="metric" style={{ fontSize: 30 }}>
+              {total}
+              <small>moves</small>
+            </div>
+            <div className="sub">{moves.length} products</div>
+          </div>
+          <div>
+            <div className="metric" style={{ fontSize: 30 }}>
+              {total * index.minutes_per_move}
+              <small>min</small>
+            </div>
+            <div className="sub">at {index.minutes_per_move} min per move</div>
+          </div>
+          <div>
+            <div className="metric" style={{ fontSize: 30 }}>
+              {state.approved ? state.scanned.length : 0}
+              <small>of {moves.length}</small>
+            </div>
+            <div className="sub">scanned</div>
+          </div>
+        </div>
+        <div className="no-print" style={{ display: "flex", gap: 10 }}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => window.print()}
+            style={{ minHeight: 44 }}
           >
-            <div>
-              <h2>Tonight's move plan</h2>
-              <p className="sub">Built from today's picks</p>
-            </div>
-            <div className="no-print" style={{ display: "flex", gap: 10 }}>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => window.print()}
-                style={{ minHeight: 44 }}
-              >
-                Print sheet
-              </button>
-              {state.approved ? (
-                <button
-                  type="button"
-                  className="btn"
-                  style={{
-                    minHeight: 44,
-                    background: "#e3f4ea",
-                    color: "#0f7a3d",
-                    borderColor: "#b8e0c8",
-                  }}
-                  onClick={() => setWorkflow({ date, approved: false, scanned: [] })}
-                >
-                  Approved · reset demo
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ minHeight: 44 }}
-                  disabled={moves.length === 0}
-                  onClick={() => setWorkflow({ date, approved: true, scanned: [] })}
-                >
-                  Approve plan
-                </button>
-              )}
-            </div>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "14px 44px" }}>
-            <div>
-              <div className="metric" style={{ fontSize: 34 }}>
-                {total}
-                <small>moves</small>
-              </div>
-              <div className="sub">
-                {moves.length} products · budget K = {p.budget}
-              </div>
-            </div>
-            <div>
-              <div className="metric" style={{ fontSize: 34 }}>
-                {total * index.minutes_per_move}
-                <small>min</small>
-              </div>
-              <div className="sub">at {index.minutes_per_move} min per move</div>
-            </div>
-            <div>
-              <div className="metric" style={{ fontSize: 34 }}>
-                {state.approved ? state.scanned.length : 0}
-                <small>of {moves.length}</small>
-              </div>
-              <div className="sub">moves scanned so far</div>
-            </div>
-          </div>
+            Print sheet
+          </button>
+          {state.approved ? (
+            <button
+              type="button"
+              className="btn"
+              style={{
+                minHeight: 44,
+                background: "#e3f4ea",
+                color: "#0f7a3d",
+                borderColor: "#b8e0c8",
+              }}
+              onClick={() => setWorkflow({ date, approved: false, scanned: [] })}
+            >
+              Approved · reset demo
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ minHeight: 44 }}
+              disabled={moves.length === 0}
+              onClick={() => setWorkflow({ date, approved: true, scanned: [] })}
+            >
+              Approve plan
+            </button>
+          )}
+        </div>
+      </section>
+      <div className="pair pair-wide">
+        <section className="card" aria-label="Moves">
           <div className="scroll-x">
-            <table className="table" style={{ minWidth: 760, fontSize: 14 }}>
+            <table className="table" style={{ minWidth: 560 }}>
               <thead>
                 <tr>
                   <th>
                     <span className="sr-only">Order</span>
                   </th>
-                  <th>Moving closer to dispatch</th>
+                  <th>Moves closer</th>
                   <th>From → to</th>
                   <th>Swaps with</th>
-                  <th style={{ textAlign: "center" }}>Moves</th>
                   <th style={{ textAlign: "right" }}>Status</th>
                 </tr>
               </thead>
@@ -243,9 +231,7 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
                     </td>
                     <td>
                       <div style={{ fontWeight: 700 }}>{m.name || m.sku}</div>
-                      <div className="sub" style={{ margin: 0 }}>
-                        trail {m.trail.toFixed(1)}
-                      </div>
+                      <div className="muted">trail {m.trail.toFixed(1)}</div>
                     </td>
                     <td style={{ whiteSpace: "nowrap", color: "#5b5e66" }}>
                       {m.from.slice(0, 7)} →{" "}
@@ -255,15 +241,12 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
                       {m.partner_sku ? (
                         <>
                           <div>{m.partner_name || m.partner_sku}</div>
-                          <div className="sub" style={{ margin: 0 }}>
-                            trail {m.partner_trail?.toFixed(1)} · takes old slot
-                          </div>
+                          <div className="muted">takes the old slot</div>
                         </>
                       ) : (
-                        <span className="sub">Empty slot</span>
+                        <span className="muted">Empty slot</span>
                       )}
                     </td>
-                    <td style={{ textAlign: "center" }}>{m.cost}</td>
                     <td style={{ textAlign: "right" }}>
                       <Status
                         approved={state.approved}
@@ -280,16 +263,7 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
               <p className="sub">No move clears the threshold tonight, so the plan is empty.</p>
             )}
           </div>
-          <div
-            style={{
-              borderTop: "1px solid #efeeea",
-              paddingTop: 14,
-              display: "flex",
-              flexDirection: "column",
-              gap: 8,
-              fontSize: 14,
-            }}
-          >
+          <div className="checks">
             {checks.map((c) => (
               <div key={c.text} style={{ display: "flex", gap: 10 }}>
                 <svg
@@ -319,9 +293,9 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
           </div>
         </section>
         <section
-          className="card side"
-          style={{ flex: "1 1 420px" }}
+          className="card"
           aria-label="Where the moves happen"
+          style={{ display: "flex", flexDirection: "column", gap: 16 }}
         >
           <div>
             <h2>Where the moves happen</h2>
