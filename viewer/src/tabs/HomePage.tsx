@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import Icon, { PAGE_ICONS } from "../components/Icon";
 import { AnimatedNumber, More } from "../components/Motion";
 import TrailDemo, { type Phase } from "../components/TrailDemo";
 import { loadScenarios, type Index, type Scenarios } from "../data";
@@ -25,30 +26,6 @@ const STEPS: { phase: Phase; title: string; text: string }[] = [
     text: "The night crew swaps a handful of busy products closer to dispatch.",
   },
 ];
-
-const ICONS: Record<TabId, string> = {
-  run: "M4 12h10M10 6l6 6-6 6",
-  "3d": "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5",
-  "top-down": "M4 4h16v16H4zM9 4v16M15 4v16M4 15h16",
-  "move-plan": "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
-  "what-if": "M4 18l5-6 4 3 7-9",
-  tests: "M5 12l4 4 10-10",
-};
-
-function Icon({ d }: { d: string }) {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        d={d}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 function Stats({ index, scenarios }: { index: Index; scenarios: Scenarios | null }) {
   const [ref, seen] = useInView<HTMLDivElement>();
@@ -350,7 +327,7 @@ export default function HomePage({ index, go }: { index: Index; go: (tab: TabId)
           {TOUR.map((step, i) => (
             <a key={step.tab} className="explore-card" {...link(step.tab)}>
               <span className="explore-icon">
-                <Icon d={ICONS[step.tab]} />
+                <Icon d={PAGE_ICONS[step.tab]} />
               </span>
               <span className="explore-num">{i + 1}</span>
               <strong>{step.title}</strong>

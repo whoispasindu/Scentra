@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Brand from "./components/Brand";
+import Nav from "./components/Nav";
 import Timeline from "./components/Timeline";
 import TourBar from "./components/TourBar";
 import { loadIndex, type Index } from "./data";
 import { isPeak, longDate } from "./lib/format";
-import { href, TABS, useRoute, type PageId, type TabId } from "./route";
+import { href, useRoute, type PageId, type TabId } from "./route";
 import HomePage from "./tabs/HomePage";
 import MovePlanTab from "./tabs/MovePlanTab";
 import RunTab from "./tabs/RunTab";
@@ -42,24 +43,13 @@ export default function App() {
 
   const go = useCallback((tab: TabId) => navigate({ tab, day: route.day }), [navigate, route.day]);
 
-  const title: Record<PageId, React.ReactNode> = {
-    home: null,
-    run: (
-      <>
-        <span className="header-title">Run on your warehouse</span>
-        <span className="chip chip-good">Stays in your browser</span>
-      </>
-    ),
-    "3d": null,
-    "top-down": null,
-    "move-plan": null,
-    "what-if": <span className="header-title">What-if</span>,
-    tests: (
-      <>
-        <span className="header-title">Test results</span>
-      </>
-    ),
-  };
+  const goPage = useCallback(
+    (tab: PageId) => {
+      navigate({ tab, day: tab === "home" ? null : route.day });
+      window.scrollTo({ top: 0 });
+    },
+    [navigate, route.day],
+  );
 
   return (
     <div className="app">
@@ -70,53 +60,24 @@ export default function App() {
           aria-label="Scentra home"
           onClick={(event) => {
             event.preventDefault();
-            navigate({ tab: "home", day: null });
-            window.scrollTo({ top: 0 });
+            goPage("home");
           }}
         >
           <Brand />
         </a>
-        <div className="divider" />
-        {isDayTab && day ? (
-          <>
-            <span className="header-title">
-              {longDate(day)}
-              {route.tab === "move-plan" ? " · night shift" : ""}
-            </span>
-            {isPeak(day) && <span className="chip chip-warn">Christmas peak</span>}
-          </>
-        ) : (
-          title[route.tab]
-        )}
-        <div className="spacer" />
-        <nav className="tabs" aria-label="Views">
-          <a
-            href={href({ tab: "home", day: null })}
-            aria-current={route.tab === "home" ? "page" : undefined}
-            onClick={(event) => {
-              event.preventDefault();
-              navigate({ tab: "home", day: null });
-            }}
-          >
-            Home
-          </a>
-          {TABS.map((tab, i) => (
-            <a
-              key={tab.id}
-              href={href({ tab: tab.id, day: route.day })}
-              aria-current={route.tab === tab.id ? "page" : undefined}
-              onClick={(event) => {
-                event.preventDefault();
-                navigate({ tab: tab.id, day: route.day });
-              }}
-            >
-              <span className="tab-num" aria-hidden="true">
-                {i + 1}
+        <Nav current={route.tab} day={route.day} onGo={goPage} />
+        <div className="header-context">
+          {isDayTab && day && (
+            <>
+              <span className="header-title">
+                {longDate(day)}
+                {route.tab === "move-plan" ? " · night" : ""}
               </span>
-              {tab.label}
-            </a>
-          ))}
-        </nav>
+              {isPeak(day) && <span className="chip chip-warn">Peak</span>}
+            </>
+          )}
+          {route.tab === "run" && <span className="chip chip-good">Stays in your browser</span>}
+        </div>
       </header>
       {error && (
         <main className="main">
