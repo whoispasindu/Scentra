@@ -34,7 +34,11 @@ A 12-month file of about 500,000 rows takes roughly 30 seconds on a laptop.
 
 Choose **Any shape · draw it** in step 1 to open the warehouse drawer. The floor is a grid of square cells; paint each one as a rack bay, aisle, wall or dispatch point, with a brush or a box. Start from a template (L-shape, U-shape, cross-dock, open floor with islands) or from your rectangle, and set the cell size in metres and the number of shelf levels. The drawer checks the plan as you draw: every rack needs an aisle beside it, every aisle must connect, and there must be at least one dispatch point. Racks are shaded by their walking distance from dispatch.
 
-In a drawn plan, pickers walk the shortest way along the drawn aisles, and each order is picked by going to the nearest next pick, starting and ending at the nearest dispatch point. Locations are named by row, column and level, such as `R07-C12-L2`, and the move list uses those names.
+In a drawn plan, pickers walk the shortest way along the drawn aisles, and each order is picked by going to the nearest next pick, starting and ending at the nearest dispatch point.
+
+**Location names.** The drawer's **Location names** panel names every slot, and the move list uses those names. By default, racks facing one aisle share its number, with sides L and R, and bay 1 is at the end nearest dispatch: `A03-B12-L2`. You can change the pattern (tokens `{aisle}`, `{bay}`, `{side}`, `{level}`, `{row}`, `{column}`), whether racks run up and down or left to right, where aisle 1 and bay 1 are, and whether aisles and levels are numbers or letters. Hover over a rack to see its codes. If your warehouse system already has location codes, **Download list** gives a CSV with one line per slot (`row,column,level,location`); type your codes into the location column and **Import codes**. Codes must be unique; the drawer will not accept a plan with repeated codes.
+
+Before any upload (order file, location codes or plan file) the app shows an example of the expected file and lets you download it.
 
 **Plan files.** **Export plan** saves the drawing as JSON; **Import plan** reads it back. A plain text file also works, one row per line, using `#` rack, `.` aisle, `X` wall and `D` dispatch:
 

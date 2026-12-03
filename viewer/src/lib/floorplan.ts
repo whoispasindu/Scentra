@@ -1,3 +1,5 @@
+import type { NamingRule } from "./naming";
+
 export type CellCode = "." | "#" | "X" | "D";
 
 export interface FloorPlanSpec {
@@ -7,6 +9,9 @@ export interface FloorPlanSpec {
   cell_size: number;
   levels: number;
   rows: string[];
+  naming?: NamingRule;
+  codes?: Record<string, string>;
+  labels?: string[];
 }
 
 export interface RectangleSpec {
@@ -309,7 +314,7 @@ export function fromFile(text: string, fallbackName = "Imported plan"): FloorPla
   if (trimmed.startsWith("{")) {
     const data = JSON.parse(trimmed) as Partial<FloorPlanSpec>;
     if (!Array.isArray(data.rows)) throw new Error("the file has no rows");
-    return check(
+    const result = check(
       plan(
         data.rows.map(String),
         data.name ?? fallbackName,
@@ -317,6 +322,25 @@ export function fromFile(text: string, fallbackName = "Imported plan"): FloorPla
         Number(data.levels ?? 4),
       ),
     );
+    if (data.naming) result.naming = data.naming;
+    if (data.codes) result.codes = data.codes;
+    else if (Array.isArray(data.labels)) {
+      const cells: [number, number][] = [];
+      result.rows.forEach((row, r) => {
+        for (let c = 0; c < row.length; c++) if (row[c] === "#") cells.push([r, c]);
+      });
+      if (data.labels.length === cells.length * result.levels) {
+        const codes: Record<string, string> = {};
+        cells.forEach(([r, c], i) => {
+          for (let level = 0; level < result.levels; level++)
+            codes[`${r + 1},${c + 1},${level + 1}`] = String(
+              data.labels![i * result.levels + level],
+            );
+        });
+        result.codes = codes;
+      }
+    }
+    return result;
   }
   const rows = trimmed.split(/\r?\n/).map((row) => row.replace(/\s+$/, ""));
   return check(

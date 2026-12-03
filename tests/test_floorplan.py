@@ -272,6 +272,32 @@ def test_large_plan_builds_and_routes():
     assert np.all(metres > 0)
 
 
+def test_site_location_codes_name_the_slots():
+    codes = tuple(f"Z{n:03d}" for n in range(12))
+    floor = FloorPlan(rows=CORRIDOR, levels=2, labels=codes)
+    assert floor.label(0) == "Z000"
+    assert floor.label(11) == "Z011"
+    assert layout_from_dict(floor.to_dict()) == floor
+    with pytest.raises(ValueError, match="give one per slot"):
+        FloorPlan(rows=CORRIDOR, levels=2, labels=codes[:5])
+    with pytest.raises(ValueError, match="used twice"):
+        FloorPlan(rows=CORRIDOR, levels=2, labels=codes[:11] + ("Z000",))
+
+
+def test_move_list_uses_site_codes(small_lines):
+    floor = l_shape()
+    named = FloorPlan(
+        rows=floor.rows,
+        levels=floor.levels,
+        labels=tuple(f"LOC{n}" for n in range(floor.n_slots)),
+    )
+    result = run_custom(small_lines, named, tuned(), seed=1)
+    assert result.tonight
+    assert all(row["from_location"].startswith("LOC") for row in result.tonight)
+    plain = run_custom(small_lines, floor, tuned(), seed=1)
+    assert result.summary() == plain.summary()
+
+
 def test_settings_round_trip():
     floor = u_shape()
     again = layout_from_dict(floor.to_dict())

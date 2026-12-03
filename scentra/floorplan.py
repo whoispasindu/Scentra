@@ -90,16 +90,19 @@ class FloorPlan:
     '.' aisle floor, '#' rack bay, 'X' wall or obstacle, 'D' dispatch.
 
     Slot s is level s % levels of rack bay s // levels; rack bays are numbered row by row.
+    labels, when given, holds the site's own location code for every slot in that order.
     """
 
     rows: tuple[str, ...]
     cell_size: float = 1.0
     levels: int = 4
     name: str = "Floor plan"
+    labels: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         rows = tuple(str(row).rstrip("\n") for row in self.rows)
         object.__setattr__(self, "rows", rows)
+        object.__setattr__(self, "labels", tuple(str(code).strip() for code in self.labels))
         problems = []
         if not rows or not any(rows):
             raise ValueError("the floor plan is empty")
@@ -122,8 +125,22 @@ class FloorPlan:
             problems.append("draw at least one rack cell")
         if DOCK not in text:
             problems.append("mark at least one dispatch cell")
+        if self.labels:
+            problems += self._label_problems(text.count(RACK) * int(self.levels))
         if problems:
             raise ValueError("; ".join(problems))
+
+    def _label_problems(self, n_slots: int) -> list[str]:
+        if len(self.labels) != n_slots:
+            return [f"{len(self.labels):,} location codes for {n_slots:,} slots: give one per slot"]
+        if not all(self.labels):
+            return ["every slot needs a location code"]
+        seen: set[str] = set()
+        for code in self.labels:
+            if code in seen:
+                return [f"location code {code!r} is used twice"]
+            seen.add(code)
+        return []
 
     @property
     def height(self) -> int:
@@ -233,7 +250,10 @@ class FloorPlan:
         )
 
     def label(self, slot: int) -> str:
-        """Location code such as R07-C12-L2 (row, column and level, counted from 1)."""
+        """The site's location code for the slot, or R07-C12-L2 (row, column and level, counted
+        from 1) when the plan carries no codes."""
+        if self.labels:
+            return self.labels[slot]
         row, col = self.rack_cells[slot // self.levels]
         return f"R{row + 1:02d}-C{col + 1:02d}-L{slot % self.levels + 1}"
 
@@ -311,7 +331,7 @@ class FloorPlan:
         }
 
     def to_dict(self) -> dict:
-        return {
+        data = {
             "kind": KIND,
             "version": 1,
             "name": self.name,
@@ -319,6 +339,9 @@ class FloorPlan:
             "levels": self.levels,
             "rows": list(self.rows),
         }
+        if self.labels:
+            data["labels"] = list(self.labels)
+        return data
 
     @classmethod
     def from_dict(cls, data: dict) -> "FloorPlan":
@@ -327,6 +350,7 @@ class FloorPlan:
             cell_size=float(data.get("cell_size", 1.0)),
             levels=int(data.get("levels", 4)),
             name=str(data.get("name", "Floor plan")),
+            labels=tuple(data.get("labels") or ()),
         )
 
 

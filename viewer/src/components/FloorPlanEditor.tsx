@@ -10,11 +10,15 @@ import {
   resize,
   setCells,
   TEMPLATES,
-  toFile,
   type CellCode,
   type FloorPlanSpec,
 } from "../lib/floorplan";
+import { duplicates, generateLabels, planFile, racksOf, withLabels } from "../lib/naming";
+import FileGuide from "./FileGuide";
+import NamingPanel from "./NamingPanel";
 import { drawPlan, PlanLegend, type Overlay } from "./PlanCanvas";
+
+const PLAN_EXAMPLE = ["#.##.##.#", "#.##.##.#", "#.##.##.#", ".........", "XXXXDXXXX"].join("\n");
 
 const TOOLS: { code: CellCode; label: string; key: string; swatch: string }[] = [
   { code: "#", label: "Rack", key: "1", swatch: "#9ec5f4" },
@@ -97,9 +101,10 @@ export default function FloorPlanEditor({
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [hover, setHover] = useState<[number, number] | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [panel, setPanel] = useState<"layout" | "names">("layout");
+  const [planGuide, setPlanGuide] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const picker = useRef<HTMLInputElement>(null);
   const stroke = useRef<{ last: [number, number]; start: [number, number]; rect: boolean } | null>(
     null,
   );
@@ -242,7 +247,24 @@ export default function FloorPlanEditor({
     }
   };
 
-  const ok = analysis.problems.length === 0;
+  const labels = useMemo(() => generateLabels(plan), [plan]);
+  const repeated = useMemo(() => duplicates(labels), [labels]);
+  const rackIndex = useMemo(
+    () => new Map(racksOf(plan).map(([r, c], i) => [`${r},${c}`, i])),
+    [plan],
+  );
+  const hoverRack = hover ? rackIndex.get(`${hover[0]},${hover[1]}`) : undefined;
+  const hoverCodes =
+    hoverRack === undefined
+      ? ""
+      : plan.levels === 1
+        ? labels[hoverRack]
+        : `${labels[hoverRack * plan.levels]} … ${labels[hoverRack * plan.levels + plan.levels - 1]}`;
+  const ok = analysis.problems.length === 0 && repeated.length === 0;
+  const blockers = [
+    ...analysis.problems,
+    ...(repeated.length ? [`Location code ${repeated[0]} is used twice.`] : []),
+  ];
   const widthM = (w * plan.cell_size).toFixed(0);
   const heightM = (h * plan.cell_size).toFixed(0);
 
@@ -267,8 +289,8 @@ export default function FloorPlanEditor({
               type="button"
               className="btn btn-primary"
               disabled={!ok}
-              onClick={() => onDone(plan)}
-              title={ok ? undefined : analysis.problems.join(" ")}
+              onClick={() => onDone(withLabels(plan))}
+              title={ok ? undefined : blockers.join(" ")}
             >
               Use this plan
             </button>
@@ -276,98 +298,114 @@ export default function FloorPlanEditor({
         </header>
         <div className="drawer-body">
           <aside className="drawer-side">
-            <section>
-              <h3>Start from</h3>
-              <div className="template-list">
-                {TEMPLATES.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className="template"
-                    onClick={() => {
-                      commit(t.make());
-                      setZoom(1);
-                    }}
-                  >
-                    <strong>{t.name}</strong>
-                    <span>{t.note}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-            <section>
-              <h3>Size</h3>
-              <div className="side-grid">
-                <NumberInput
-                  label="Width (cells)"
-                  value={w}
-                  min={3}
-                  max={MAX_SIDE}
-                  onChange={(v) => commit({ ...plan, rows: resize(plan.rows, v, h) })}
-                />
-                <NumberInput
-                  label="Depth (cells)"
-                  value={h}
-                  min={3}
-                  max={MAX_SIDE}
-                  onChange={(v) => commit({ ...plan, rows: resize(plan.rows, w, v) })}
-                />
-                <NumberInput
-                  label="Cell size (m)"
-                  value={plan.cell_size}
-                  min={0.2}
-                  max={10}
-                  step={0.1}
-                  onChange={(v) => commit({ ...plan, cell_size: v })}
-                />
-                <NumberInput
-                  label="Shelf levels"
-                  value={plan.levels}
-                  min={1}
-                  max={MAX_LEVELS}
-                  onChange={(v) => commit({ ...plan, levels: Math.round(v) })}
-                />
-              </div>
-              <p className="muted" style={{ margin: "8px 0 0" }}>
-                {widthM} m × {heightM} m floor. One rack cell is one bay.
-              </p>
-            </section>
-            <section>
-              <h3>File</h3>
-              <div className="side-buttons">
-                <button type="button" className="btn" onClick={() => picker.current?.click()}>
-                  Import plan
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() =>
-                    download(
-                      `${plan.name.replace(/[^\w-]+/g, "_") || "floor_plan"}.json`,
-                      toFile(plan),
-                    )
-                  }
-                >
-                  Export plan
-                </button>
-              </div>
-              <input
-                ref={picker}
-                type="file"
-                accept=".json,.txt"
-                className="sr-only"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void readFile(file);
-                  e.target.value = "";
-                }}
+            <div className="seg side-tabs" role="group" aria-label="Drawer panels">
+              <button
+                type="button"
+                aria-pressed={panel === "layout"}
+                onClick={() => setPanel("layout")}
+              >
+                Layout
+              </button>
+              <button
+                type="button"
+                aria-pressed={panel === "names"}
+                onClick={() => setPanel("names")}
+              >
+                Location names
+              </button>
+            </div>
+            {panel === "names" ? (
+              <NamingPanel
+                plan={plan}
+                labels={labels}
+                repeated={repeated}
+                update={setPlan}
+                commit={commit}
               />
-              {fileError && <p className="drawer-error">{fileError}</p>}
-              <p className="muted" style={{ margin: "8px 0 0" }}>
-                JSON from this drawer, or a text file with one row per line using <code>#</code>{" "}
-                rack, <code>.</code> aisle, <code>X</code> wall, <code>D</code> dispatch.
-              </p>
-            </section>
+            ) : (
+              <>
+                <section>
+                  <h3>Start from</h3>
+                  <div className="template-list">
+                    {TEMPLATES.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className="template"
+                        onClick={() => {
+                          commit({ ...t.make(), naming: plan.naming });
+                          setZoom(1);
+                        }}
+                      >
+                        <strong>{t.name}</strong>
+                        <span>{t.note}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+                <section>
+                  <h3>Size</h3>
+                  <div className="side-grid">
+                    <NumberInput
+                      label="Width (cells)"
+                      value={w}
+                      min={3}
+                      max={MAX_SIDE}
+                      onChange={(v) => commit({ ...plan, rows: resize(plan.rows, v, h) })}
+                    />
+                    <NumberInput
+                      label="Depth (cells)"
+                      value={h}
+                      min={3}
+                      max={MAX_SIDE}
+                      onChange={(v) => commit({ ...plan, rows: resize(plan.rows, w, v) })}
+                    />
+                    <NumberInput
+                      label="Cell size (m)"
+                      value={plan.cell_size}
+                      min={0.2}
+                      max={10}
+                      step={0.1}
+                      onChange={(v) => commit({ ...plan, cell_size: v })}
+                    />
+                    <NumberInput
+                      label="Shelf levels"
+                      value={plan.levels}
+                      min={1}
+                      max={MAX_LEVELS}
+                      onChange={(v) => commit({ ...plan, levels: Math.round(v) })}
+                    />
+                  </div>
+                  <p className="muted" style={{ margin: "8px 0 0" }}>
+                    {widthM} m × {heightM} m floor. One rack cell is one bay.
+                  </p>
+                </section>
+                <section>
+                  <h3>File</h3>
+                  <div className="side-buttons">
+                    <button type="button" className="btn" onClick={() => setPlanGuide(true)}>
+                      Import plan
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() =>
+                        download(
+                          `${plan.name.replace(/[^\w-]+/g, "_") || "floor_plan"}.json`,
+                          planFile(plan),
+                        )
+                      }
+                    >
+                      Export plan
+                    </button>
+                  </div>
+                  {fileError && <p className="drawer-error">{fileError}</p>}
+                  <p className="muted" style={{ margin: "8px 0 0" }}>
+                    Export saves the drawing and its location names.
+                  </p>
+                </section>
+              </>
+            )}
           </aside>
           <section className="drawer-main">
             <div className="drawer-toolbar">
@@ -477,10 +515,16 @@ export default function FloorPlanEditor({
                 <strong>{analysis.slots.toLocaleString()}</strong> slots · {analysis.docks} dispatch
                 · farthest rack {analysis.farthestMetres.toFixed(0)} m
                 {hover && ` · row ${hover[0] + 1}, column ${hover[1] + 1}`}
+                {hoverCodes && (
+                  <>
+                    {" · "}
+                    <strong className="hover-code">{hoverCodes}</strong>
+                  </>
+                )}
               </span>
-              {analysis.problems.length > 0 ? (
+              {blockers.length > 0 ? (
                 <span className="drawer-problems" role="status">
-                  {analysis.problems.join(" ")}
+                  {blockers.join(" ")}
                 </span>
               ) : (
                 <span className="drawer-ok" role="status">
@@ -491,6 +535,43 @@ export default function FloorPlanEditor({
           </section>
         </div>
       </div>
+      {planGuide && (
+        <FileGuide
+          title="Import a floor plan"
+          intro={
+            <>
+              A plan file exported from this drawer (.json), or a plain text file: one line per row
+              of cells, one character per cell.
+            </>
+          }
+          text={PLAN_EXAMPLE}
+          columns={[
+            { name: "#", need: "optional", text: "Rack bay (one bay, all shelf levels)" },
+            { name: ".", need: "optional", text: "Aisle floor pickers walk on" },
+            { name: "X", need: "optional", text: "Wall, pillar or anything in the way" },
+            { name: "D", need: "required", text: "Dispatch point (at least one)" },
+          ]}
+          notes={
+            <>
+              Every line must be the same length, up to {MAX_SIDE} × {MAX_SIDE} cells. A text file
+              uses 1.2 m cells and 4 levels; change them after importing. Every rack needs an aisle
+              next to it.
+            </>
+          }
+          downloads={[
+            {
+              label: "Download this example",
+              name: "floor_plan_example.txt",
+              text: PLAN_EXAMPLE + "\n",
+              type: "text/plain",
+            },
+          ]}
+          accept=".json,.txt"
+          chooseLabel="Choose plan file"
+          onClose={() => setPlanGuide(false)}
+          onFile={(file) => void readFile(file)}
+        />
+      )}
     </div>,
     document.body,
   );

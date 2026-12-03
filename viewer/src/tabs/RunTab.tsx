@@ -5,6 +5,8 @@ import type { CheckResult, Inspection, Mapping, RunResult, RunSettings } from ".
 import { int, monthName, shortDate, signed } from "../lib/format";
 import WarehousePreview from "../components/WarehousePreview";
 import FloorPlanEditor from "../components/FloorPlanEditor";
+import FileGuide from "../components/FileGuide";
+import { toCsv, withLabels } from "../lib/naming";
 import PlanPreview from "../components/PlanCanvas";
 import { analyse, fromRectangle, type FloorPlanSpec, type RectangleSpec } from "../lib/floorplan";
 import { slotCount } from "../lib/layout";
@@ -25,6 +27,13 @@ const POLICY_NAMES = {
   scentra: "Scentra",
 };
 const SAMPLE_NAME = "sample_orders.csv.gz";
+const ORDER_EXAMPLE = [
+  ["Order No", "Item Code", "Item Name", "Qty", "Order Date"],
+  ["520899", "20724", "RED SPOTTY CHARLOTTE BAG", "10", "2010-09-01 09:25"],
+  ["520899", "22554", "PLASTERS IN TIN WOODLAND ANIMALS", "12", "2010-09-01 09:25"],
+  ["520899", "22555", "PLASTERS IN TIN STRONGMAN", "12", "2010-09-01 09:25"],
+  ["520899", "22139", "RETRO SPOT TEA SET CERAMIC 11 PC", "9", "2010-09-01 09:25"],
+];
 const LARGE_FILE = 80 * 1024 * 1024;
 
 type Stage = "start" | "loading" | "mapping" | "checked" | "running" | "done";
@@ -472,7 +481,7 @@ export default function RunTab({ index }: { index: Index }) {
     null,
   );
   const [result, setResult] = useState<RunResult | null>(null);
-  const picker = useRef<HTMLInputElement>(null);
+  const [orderGuide, setOrderGuide] = useState(false);
   const resultsRef = useRef<HTMLDivElement>(null);
   const [shape, setShape] = useState<Shape>("rectangle");
   const [floor, setFloor] = useState<FloorPlanSpec | null>(null);
@@ -612,7 +621,11 @@ export default function RunTab({ index }: { index: Index }) {
         type: "run",
         mapping: useMapping,
         dayfirst: useDayfirst,
-        settings: { ...settings, warehouse: usePlan ? floor : settings.warehouse, split },
+        settings: {
+          ...settings,
+          warehouse: usePlan ? withLabels(floor) : settings.warehouse,
+          split,
+        },
       });
       setResult(found);
       setStage("done");
@@ -649,6 +662,59 @@ export default function RunTab({ index }: { index: Index }) {
 
   return (
     <main className="main">
+      {orderGuide && (
+        <FileGuide
+          title="Use your own order file"
+          intro={
+            <>
+              One row per product per order: which order it belongs to, the product, and when it was
+              ordered. Your file never leaves this browser.
+            </>
+          }
+          table={ORDER_EXAMPLE}
+          columns={[
+            {
+              name: "Order id",
+              need: "required",
+              text: "Groups lines into one pick order (here: Order No)",
+            },
+            { name: "Product code", need: "required", text: "Your SKU or item code (Item Code)" },
+            {
+              name: "Date",
+              need: "required",
+              text: "Order date, with or without time (Order Date)",
+            },
+            { name: "Quantity", need: "optional", text: "Units on the line (Qty)" },
+            { name: "Product name", need: "optional", text: "Shown in the move list (Item Name)" },
+          ]}
+          notes={
+            <>
+              Column names can be anything: you match them in the next step. CSV, TSV, Excel (.xlsx)
+              or a .gz of a CSV all work. Rows with no order id, product or readable date, cancelled
+              orders and non-positive quantities are skipped and counted in the check report. At
+              least two picking days are needed. Example rows are real orders from the sample (UCI
+              Online Retail II).
+            </>
+          }
+          downloads={[
+            {
+              label: "Download this example",
+              name: "order_lines_example.csv",
+              text: toCsv(ORDER_EXAMPLE),
+            },
+          ]}
+          accept=".csv,.tsv,.txt,.xlsx,.xls,.gz"
+          chooseLabel="Choose order file"
+          onClose={() => setOrderGuide(false)}
+          onFile={async (chosen) => {
+            if (chosen.size > LARGE_FILE)
+              setError(
+                `This file is ${(chosen.size / 1024 / 1024).toFixed(0)} MB; files this large may be slow in a browser.`,
+              );
+            await open(chosen.name, await chosen.arrayBuffer());
+          }}
+        />
+      )}
       {drawing && (
         <FloorPlanEditor
           initial={floor ?? fromRectangle(w)}
@@ -685,7 +751,7 @@ export default function RunTab({ index }: { index: Index }) {
               type="button"
               className="btn btn-large"
               disabled={busy}
-              onClick={() => picker.current?.click()}
+              onClick={() => setOrderGuide(true)}
             >
               Use my own order file
             </button>
@@ -908,27 +974,11 @@ export default function RunTab({ index }: { index: Index }) {
                     : "CSV or Excel, one row per product per order"}
                 </div>
               </div>
-              <input
-                ref={picker}
-                type="file"
-                accept=".csv,.tsv,.txt,.xlsx,.xls,.gz"
-                className="sr-only"
-                onChange={async (event) => {
-                  const chosen = event.target.files?.[0];
-                  if (!chosen) return;
-                  if (chosen.size > LARGE_FILE)
-                    setError(
-                      `This file is ${(chosen.size / 1024 / 1024).toFixed(0)} MB; files this large may be slow in a browser.`,
-                    );
-                  await open(chosen.name, await chosen.arrayBuffer());
-                  event.target.value = "";
-                }}
-              />
               <button
                 type="button"
                 className="btn"
                 disabled={busy}
-                onClick={() => picker.current?.click()}
+                onClick={() => setOrderGuide(true)}
               >
                 Choose file
               </button>
