@@ -10,7 +10,7 @@ Open the hosted link: _added here after deployment_.
 
 Everything runs in your browser. The Run tab loads our Python engine through Pyodide, so your order file never leaves your computer. The first run needs an internet connection to download Pyodide with numpy and pandas (about 25 MB, then cached).
 
-The quickest check: press **Run on sample data**. In about a minute you get static vs quarterly vs Scentra on twelve months of real orders. Then follow **What to look at next**: the tabs are numbered 1 to 6, and each one opens with a short guide and a Next button.
+The site opens on a short animated explainer of how Scentra works, with the headline results. The quickest check: press **Run the demo** there (or **Run on sample data** in the Run tab). In about a minute you get static vs quarterly vs Scentra on twelve months of real orders. Then follow **What to look at next**: the tabs are numbered 1 to 6, and each one opens with a short guide and a Next button.
 
 | Tab | What it shows |
 | --- | --- |

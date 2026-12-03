@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { AnimatedNumber, More } from "../components/Motion";
 import type { Index } from "../data";
 import { int, signed } from "../lib/format";
 import { BUDGETS, niceTicks, recommend, rowsFor } from "../lib/whatif";
@@ -37,7 +38,8 @@ export default function WhatIfTab({ index }: { index: Index }) {
   const rec = recommend(rows);
   const chosenIndex = rec.chosen ? rows.findIndex((r) => r.K === rec.chosen?.K) : -1;
   const pct = (walk: number) => (100 * (1 - walk / whatif.static_walk_m)).toFixed(1);
-  const points = (values: number[]) => values.map((v, i) => `${X[i]},${y(v).toFixed(1)}`).join(" ");
+  const points = (values: number[]) =>
+    values.map((v, i) => `${i ? "L" : "M"}${X[i]} ${y(v).toFixed(1)}`).join("");
   const quarterlyNet = whatif.quarterly.saved_h * scale - (whatif.quarterly.moves * minutes) / 60;
   const halfLife = Math.log(0.5) / Math.log(1 - rho);
 
@@ -97,7 +99,7 @@ export default function WhatIfTab({ index }: { index: Index }) {
               onChange={(e) => setMinutes(Number(e.target.value))}
               style={{ accentColor: "#14171c" }}
             />,
-            "Time to move one product's pick face (assumption)",
+            "Assumption",
           )}
           {slider(
             "wi-lines",
@@ -113,7 +115,7 @@ export default function WhatIfTab({ index }: { index: Index }) {
               onChange={(e) => setLines(Number(e.target.value))}
               style={{ accentColor: "#14171c" }}
             />,
-            `Measured: ${int(measured)} per picking day. Walking saved scales with volume; move labour does not (assumption).`,
+            `Measured: ${int(measured)} a day`,
           )}
           {slider(
             "wi-rho",
@@ -128,7 +130,7 @@ export default function WhatIfTab({ index }: { index: Index }) {
               onChange={(e) => setRhoIndex(Number(e.target.value))}
               style={{ accentColor: "#14171c" }}
             />,
-            `Half-life ≈ ${Math.round(halfLife)} picking days · grid ${RHOS.join(", ")}`,
+            `Trails halve in ≈ ${Math.round(halfLife)} days`,
           )}
           {slider(
             "wi-theta",
@@ -143,12 +145,14 @@ export default function WhatIfTab({ index }: { index: Index }) {
               onChange={(e) => setThetaIndex(Number(e.target.value))}
               style={{ accentColor: "#14171c" }}
             />,
-            `Swap only if the trail is ${1 + theta}× stronger · grid ${THETAS.join(", ")}`,
+            `Swap only if ${1 + theta}× busier`,
           )}
-          <p className="muted" style={{ margin: 0 }}>
-            Grid: means of {whatif.seeds.length} seeds on the test year, re-targeting planner. To
-            re-run on your own orders, use the Run tab.
-          </p>
+          <More summary="About these settings">
+            Means of {whatif.seeds.length} seeds on the test year, re-targeting planner. Fade rate
+            grid {RHOS.join(", ")}; threshold grid {THETAS.join(", ")}. Walking saved scales with
+            order volume; move labour does not (assumption). To re-run on your own orders, use the
+            Run tab.
+          </More>
         </section>
         <section
           className="card"
@@ -163,9 +167,7 @@ export default function WhatIfTab({ index }: { index: Index }) {
         >
           <div>
             <h2>Net labour saved vs moves per night</h2>
-            <p className="sub">
-              Walking hours saved minus moving time, per year, compared with a static layout
-            </p>
+            <p className="sub">Hours per year vs a static layout</p>
           </div>
           <svg
             viewBox="0 0 720 380"
@@ -191,16 +193,24 @@ export default function WhatIfTab({ index }: { index: Index }) {
             <text x={112} y={y(0) - 7} fontSize={12} fill="#5b5e66">
               break-even
             </text>
-            <polyline
-              points={points(series.two)}
+            <path
+              className="morph"
+              d={points(series.two)}
               fill="none"
               stroke="#8a8d94"
               strokeWidth={1.8}
               strokeDasharray="6 5"
             />
-            <polyline points={points(series.ten)} fill="none" stroke="#8a8d94" strokeWidth={1.8} />
-            <polyline
-              points={points(series.selected)}
+            <path
+              className="morph"
+              d={points(series.ten)}
+              fill="none"
+              stroke="#8a8d94"
+              strokeWidth={1.8}
+            />
+            <path
+              className="morph"
+              d={points(series.selected)}
               fill="none"
               stroke="#2a78d6"
               strokeWidth={3}
@@ -209,6 +219,7 @@ export default function WhatIfTab({ index }: { index: Index }) {
             {series.selected.map((v, i) => (
               <circle
                 key={i}
+                className="morph"
                 cx={X[i]}
                 cy={y(v)}
                 r={i === chosenIndex ? 8 : 5}
@@ -267,10 +278,10 @@ export default function WhatIfTab({ index }: { index: Index }) {
               10 min per move
             </span>
           </div>
-          <p className="muted" style={{ margin: 0 }}>
-            In-sample: this grid is measured on the test year itself. The settings used everywhere
-            else were tuned on year 1 only (Tests, T2).
-          </p>
+          <More summary="Is this tuned on the test year?">
+            This grid is measured on the test year itself, so it is in-sample. The settings used
+            everywhere else were tuned on year 1 only (Tests, T2).
+          </More>
         </section>
         <div
           style={{
@@ -287,7 +298,12 @@ export default function WhatIfTab({ index }: { index: Index }) {
               {rec.chosen ? `K = ${rec.chosen.K}` : "Stay static"}
               {rec.chosen && <small style={{ color: "#1c5cab" }}> moves per night</small>}
             </div>
-            <p style={{ margin: "8px 0 0", fontSize: 14, lineHeight: 1.5 }}>{text}</p>
+            {rec.chosen && (
+              <div style={{ marginTop: 6, fontSize: 15, fontWeight: 600 }}>
+                <AnimatedNumber value={rec.chosen.net} format={(v) => signed(v)} /> h net per year
+              </div>
+            )}
+            <More summary="Why this budget">{text}</More>
           </section>
           <section className="card" aria-label="Results by move budget">
             <table className="table">

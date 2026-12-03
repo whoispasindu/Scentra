@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { RampLegend } from "../components/Legend";
+import { AnimatedNumber, More } from "../components/Motion";
 import type { Day, Index, WarehouseMeta } from "../data";
 import { int, monthName, signed } from "../lib/format";
 import { binColor, binRange, label, slotAt, slotCount, xDispatch } from "../lib/layout";
@@ -201,10 +202,10 @@ function Panel({
         </div>
         <div style={{ textAlign: "right" }}>
           <div className="metric" style={{ fontSize: 26 }}>
-            {Math.round(metric)}
+            <AnimatedNumber value={metric} duration={400} />
             <small>m</small>
           </div>
-          <div className="muted">walking per order · {month} to date</div>
+          <div className="muted">per order · {month} to date</div>
           {delta && <div className="delta">{delta}</div>}
         </div>
       </div>
@@ -286,6 +287,7 @@ function MoveList({ day }: { day: Day }) {
       {rows.map((row) => (
         <div
           key={row.key}
+          className="row-in"
           style={{
             display: "flex",
             alignItems: "center",
@@ -359,7 +361,7 @@ export default function ThreeDTab({ index, date }: { index: Index; date: string 
         <div className="grow" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <Panel
             title="Static ABC layout"
-            subtitle="Slots set once from last year's sales"
+            subtitle="Set once, never moves"
             metric={day.kpi.static_mtd}
             w={w}
             bins={day.static_bins}
@@ -368,7 +370,7 @@ export default function ThreeDTab({ index, date }: { index: Index; date: string 
           />
           <Panel
             title="Scentra"
-            subtitle={`Self-healing · up to ${p.budget} moves per night`}
+            subtitle={`Up to ${p.budget} moves a night`}
             metric={day.kpi.trail_mtd}
             delta={`${signed(-saved, 0)}% vs static`}
             w={w}
@@ -382,65 +384,68 @@ export default function ThreeDTab({ index, date }: { index: Index; date: string 
             <div className="kpi">
               <div className="label">Walking saved</div>
               <div className="value">
-                {Math.round(saved)}
+                <AnimatedNumber value={saved} duration={400} />
                 <small>%</small>
               </div>
               <div className="note">vs static, {month} to date</div>
             </div>
             <div className="kpi">
               <div className="label">Moves tonight</div>
-              <div className="value">{day.kpi.moves_tonight}</div>
+              <div className="value">
+                <AnimatedNumber value={day.kpi.moves_tonight} duration={400} />
+              </div>
               <div className="note">budget K = {p.budget}</div>
             </div>
             <div className="kpi">
               <div className="label">Net labour saved</div>
               <div className="value">
-                {signed(day.kpi.net_hours_ytd)}
+                <AnimatedNumber
+                  value={day.kpi.net_hours_ytd}
+                  format={(v) => signed(v)}
+                  duration={400}
+                />
                 <small>h</small>
               </div>
-              <div className="note">year to date, at {index.minutes_per_move} min per move</div>
+              <div className="note">year to date</div>
             </div>
             <div className="kpi">
               <div className="label">Moves this year</div>
-              <div className="value">{int(day.kpi.moves_ytd)}</div>
-              <div className="note">
-                quarterly re-slot: {int(index.totals.quarterly.moves)} / yr
+              <div className="value">
+                <AnimatedNumber value={day.kpi.moves_ytd} duration={400} />
               </div>
+              <div className="note">quarterly: {int(index.totals.quarterly.moves)} / yr</div>
             </div>
           </div>
           <MoveList day={day} />
           <section className="card" style={{ padding: "14px 16px" }}>
             <h3>
-              Trail strength<span>pick lines, fading {Math.round(p.rho * 100)}% nightly</span>
+              Trail strength<span>pick lines</span>
             </h3>
             <RampLegend edges={index.bin_edges} />
-            <p className="muted" style={{ margin: "8px 0 0" }}>
-              Both layouts use the same trail colours. Drag to orbit, scroll to zoom, hover a slot
-              for its location.
-            </p>
-          </section>
-          <section className="card" style={{ padding: "14px 16px" }}>
-            <h3>
-              Parameters<span>tuned on year 1 only</span>
-            </h3>
-            <dl
-              style={{
-                margin: 0,
-                display: "grid",
-                gridTemplateColumns: "minmax(0,1fr) auto",
-                gap: "7px 12px",
-                fontSize: 12,
-              }}
-            >
-              <dt className="muted">Moves per night (K)</dt>
-              <dd style={{ margin: 0, fontWeight: 700 }}>{p.budget}</dd>
-              <dt className="muted">Fade rate (ρ) · half-life {Math.round(halfLife)} days</dt>
-              <dd style={{ margin: 0, fontWeight: 700 }}>{p.rho}</dd>
-              <dt className="muted">Threshold (θ) · swap if {1 + p.theta}× stronger</dt>
-              <dd style={{ margin: 0, fontWeight: 700 }}>{p.theta}</dd>
-              <dt className="muted">Re-target when a slot is taken</dt>
-              <dd style={{ margin: 0, fontWeight: 700 }}>{p.retarget ? "on" : "off"}</dd>
-            </dl>
+            <More summary="Settings and assumptions">
+              <dl
+                style={{
+                  margin: 0,
+                  display: "grid",
+                  gridTemplateColumns: "minmax(0,1fr) auto",
+                  gap: "7px 12px",
+                  fontSize: 12,
+                }}
+              >
+                <dt className="muted">Moves per night (K)</dt>
+                <dd style={{ margin: 0, fontWeight: 700 }}>{p.budget}</dd>
+                <dt className="muted">Fade rate (ρ) · half-life {Math.round(halfLife)} days</dt>
+                <dd style={{ margin: 0, fontWeight: 700 }}>{p.rho}</dd>
+                <dt className="muted">Threshold (θ) · swap if {1 + p.theta}× stronger</dt>
+                <dd style={{ margin: 0, fontWeight: 700 }}>{p.theta}</dd>
+                <dt className="muted">Re-target when a slot is taken</dt>
+                <dd style={{ margin: 0, fontWeight: 700 }}>{p.retarget ? "on" : "off"}</dd>
+              </dl>
+              <p className="muted" style={{ margin: "8px 0 0" }}>
+                Tuned on year 1 only. Trails fade {Math.round(p.rho * 100)}% nightly. Net labour
+                uses {index.minutes_per_move} min per move (assumption).
+              </p>
+            </More>
           </section>
         </aside>
       </div>

@@ -4,7 +4,8 @@ import Timeline from "./components/Timeline";
 import TourBar from "./components/TourBar";
 import { loadIndex, type Index } from "./data";
 import { isPeak, longDate } from "./lib/format";
-import { href, TABS, useRoute, type TabId } from "./route";
+import { href, TABS, useRoute, type PageId, type TabId } from "./route";
+import HomePage from "./tabs/HomePage";
 import MovePlanTab from "./tabs/MovePlanTab";
 import RunTab from "./tabs/RunTab";
 import TestsTab from "./tabs/TestsTab";
@@ -13,7 +14,7 @@ import WhatIfTab from "./tabs/WhatIfTab";
 
 const ThreeDTab = lazy(() => import("./tabs/ThreeDTab"));
 
-const DAY_TABS: TabId[] = ["3d", "top-down", "move-plan"];
+const DAY_TABS: PageId[] = ["3d", "top-down", "move-plan"];
 const DEFAULT_DAY = "2011-11-15";
 
 export default function App() {
@@ -39,21 +40,23 @@ export default function App() {
     [navigate, route.tab, dates],
   );
 
-  const title: Record<TabId, React.ReactNode> = {
+  const go = useCallback((tab: TabId) => navigate({ tab, day: route.day }), [navigate, route.day]);
+
+  const title: Record<PageId, React.ReactNode> = {
+    home: null,
     run: (
       <>
         <span className="header-title">Run on your warehouse</span>
-        <span className="chip chip-good">Your data stays in this browser</span>
+        <span className="chip chip-good">Stays in your browser</span>
       </>
     ),
     "3d": null,
     "top-down": null,
     "move-plan": null,
-    "what-if": <span className="header-title">Settings · means of 5 seeds on the test year</span>,
+    "what-if": <span className="header-title">What-if</span>,
     tests: (
       <>
         <span className="header-title">Test results</span>
-        <span className="chip chip-warn">Simulated on real orders</span>
       </>
     ),
   };
@@ -61,7 +64,18 @@ export default function App() {
   return (
     <div className="app">
       <header className="header">
-        <Brand />
+        <a
+          className="brand-link"
+          href={href({ tab: "home", day: null })}
+          aria-label="Scentra home"
+          onClick={(event) => {
+            event.preventDefault();
+            navigate({ tab: "home", day: null });
+            window.scrollTo({ top: 0 });
+          }}
+        >
+          <Brand />
+        </a>
         <div className="divider" />
         {isDayTab && day ? (
           <>
@@ -75,8 +89,17 @@ export default function App() {
           title[route.tab]
         )}
         <div className="spacer" />
-        <span className="chip chip-outline">Data: real orders · UCI Online Retail II</span>
         <nav className="tabs" aria-label="Views">
+          <a
+            href={href({ tab: "home", day: null })}
+            aria-current={route.tab === "home" ? "page" : undefined}
+            onClick={(event) => {
+              event.preventDefault();
+              navigate({ tab: "home", day: null });
+            }}
+          >
+            Home
+          </a>
           {TABS.map((tab, i) => (
             <a
               key={tab.id}
@@ -100,11 +123,11 @@ export default function App() {
           <div className="error">Could not load the precomputed results: {error}</div>
         </main>
       )}
-      {index && route.tab !== "run" && (
-        <TourBar tab={route.tab} go={(tab) => navigate({ tab, day: route.day })} />
-      )}
+      {index && route.tab !== "run" && route.tab !== "home" && <TourBar tab={route.tab} go={go} />}
+      {!index && !error && <main className="main muted">Loading…</main>}
       {index && (
         <>
+          {route.tab === "home" && <HomePage index={index} go={go} />}
           {route.tab === "run" && <RunTab index={index} />}
           {route.tab === "3d" && day && (
             <Suspense fallback={<main className="main muted">Loading the 3D view…</main>}>

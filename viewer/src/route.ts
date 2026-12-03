@@ -10,20 +10,22 @@ export const TABS = [
 ] as const;
 
 export type TabId = (typeof TABS)[number]["id"];
+export type PageId = "home" | TabId;
 
 export interface Route {
-  tab: TabId;
+  tab: PageId;
   day: string | null;
 }
 
 export function parseHash(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
-  const tab = (TABS.find((t) => t.id === path)?.id ?? "run") as TabId;
+  const tab: PageId = TABS.find((t) => t.id === path)?.id ?? "home";
   const day = new URLSearchParams(query).get("day");
   return { tab, day: day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null };
 }
 
 export function href(route: Route): string {
+  if (route.tab === "home") return "#/";
   return `#/${route.tab}${route.day ? `?day=${route.day}` : ""}`;
 }
 
@@ -32,10 +34,15 @@ export function useRoute(): [Route, (next: Route) => void] {
   useEffect(() => {
     const update = () => setRoute(parseHash(window.location.hash));
     window.addEventListener("hashchange", update);
-    return () => window.removeEventListener("hashchange", update);
+    window.addEventListener("popstate", update);
+    return () => {
+      window.removeEventListener("hashchange", update);
+      window.removeEventListener("popstate", update);
+    };
   }, []);
   const navigate = (next: Route) => {
-    window.history.replaceState(null, "", href(next));
+    const samePage = parseHash(window.location.hash).tab === next.tab;
+    window.history[samePage ? "replaceState" : "pushState"](null, "", href(next));
     setRoute(next);
   };
   return [route, navigate];

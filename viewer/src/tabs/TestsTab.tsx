@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AnimatedNumber, More } from "../components/Motion";
 import { loadScenarios, type Scenario, type Scenarios } from "../data";
 import { cancelQueued, rerun, useReruns, type Rerun } from "../lib/reruns";
 
@@ -86,8 +87,8 @@ function RerunBox({
           {state
             ? state.message
             : LONG_RUNS.has(s.id)
-              ? "Long: replays the 96-setting tuning grid, about 7 minutes the first time"
-              : "Replays it in this browser with the same engine"}
+              ? "About 7 min the first time"
+              : "Replays it in your browser"}
         </span>
       </div>
     );
@@ -117,9 +118,7 @@ function RerunBox({
         <strong>Your re-run</strong>
         <span className="muted">
           {s.type === "method" ? "seed 1 snapshot" : seedText(run.seeds)} ·{" "}
-          {run.seconds < 0.2
-            ? "reuses replays already made in this browser"
-            : `${run.seconds.toFixed(1)} s in this browser`}
+          {run.seconds < 0.2 ? "reused earlier replays" : `${run.seconds.toFixed(1)} s`}
         </span>
         <Verdict passed={run.passed} />
       </div>
@@ -133,7 +132,7 @@ function RerunBox({
       </div>
       {identical ? (
         <div style={{ color: "var(--good)", fontWeight: 600 }}>
-          ✓ Identical to the published result, word for word
+          ✓ Matches the published result exactly
         </div>
       ) : (
         <>
@@ -191,7 +190,7 @@ function Card({
         </span>
         {s.synthetic && (
           <span className="chip" style={{ color: "#5b5e66", border: "1px solid #d6d5cf" }}>
-            synthetic data, labelled
+            synthetic
           </span>
         )}
         <Verdict passed={s.passed} />
@@ -205,47 +204,36 @@ function Card({
           {s.headline_note}
         </span>
       </div>
-      <dl
-        style={{
-          margin: 0,
-          display: "grid",
-          gridTemplateColumns: `${large ? 96 : 78}px minmax(0,1fr)`,
-          gap: "6px 12px",
-          fontSize: 13,
-          lineHeight: 1.45,
-        }}
-      >
-        <dt className="muted" style={{ fontWeight: 600 }}>
-          Input
-        </dt>
-        <dd style={{ margin: 0 }}>{s.input}</dd>
-        <dt className="muted" style={{ fontWeight: 600 }}>
-          Baseline
-        </dt>
-        <dd style={{ margin: 0 }}>{s.baseline}</dd>
-        <dt className="muted" style={{ fontWeight: 600 }}>
-          Result
-        </dt>
-        <dd style={{ margin: 0, fontWeight: 600 }}>{s.result}</dd>
-        <dt className="muted" style={{ fontWeight: 600 }}>
-          Metric
-        </dt>
-        <dd style={{ margin: 0 }}>{s.metric}</dd>
-        {large && (
-          <>
-            <dt className="muted" style={{ fontWeight: 600 }}>
-              Limits
-            </dt>
-            <dd style={{ margin: 0, color: "#5b5e66" }}>{s.limits}</dd>
-          </>
-        )}
-      </dl>
-      {!large && (
-        <details style={{ fontSize: 12.5, color: "#5b5e66", lineHeight: 1.45 }}>
-          <summary style={{ fontWeight: 600, minHeight: 32, cursor: "pointer" }}>Limits</summary>
-          {s.limits}
-        </details>
-      )}
+      <p style={{ margin: 0, fontSize: 13.5, fontWeight: 600, lineHeight: 1.45 }}>{s.result}</p>
+      <More summary="Input, baseline and limits">
+        <dl
+          style={{
+            margin: 0,
+            display: "grid",
+            gridTemplateColumns: `${large ? 96 : 78}px minmax(0,1fr)`,
+            gap: "6px 12px",
+            fontSize: 13,
+            lineHeight: 1.45,
+          }}
+        >
+          <dt className="muted" style={{ fontWeight: 600 }}>
+            Input
+          </dt>
+          <dd style={{ margin: 0 }}>{s.input}</dd>
+          <dt className="muted" style={{ fontWeight: 600 }}>
+            Baseline
+          </dt>
+          <dd style={{ margin: 0 }}>{s.baseline}</dd>
+          <dt className="muted" style={{ fontWeight: 600 }}>
+            Metric
+          </dt>
+          <dd style={{ margin: 0 }}>{s.metric}</dd>
+          <dt className="muted" style={{ fontWeight: 600 }}>
+            Limits
+          </dt>
+          <dd style={{ margin: 0, color: "#5b5e66" }}>{s.limits}</dd>
+        </dl>
+      </More>
       <RerunBox s={s} state={state} publishedSeeds={publishedSeeds} onRun={onRun} />
     </article>
   );
@@ -302,25 +290,21 @@ export default function TestsTab() {
       >
         <div style={{ flex: "1 1 420px", minWidth: 0 }}>
           <h1 style={{ margin: 0, fontSize: 22 }}>How Scentra holds up</h1>
-          <p className="sub" style={{ fontSize: 14, lineHeight: 1.5 }}>
-            Normal, stress and exception cases, each against the same baselines on the same orders.
-            Every number comes from one command:{" "}
-            <code
-              style={{
-                background: "#f3f3f1",
-                borderRadius: 5,
-                padding: "2px 6px",
-                color: "#14171c",
-              }}
-            >
-              python -m scentra scenarios --all
-            </code>
+          <p className="sub" style={{ fontSize: 14 }}>
+            Normal, stress and exception cases on real orders.
           </p>
+          <More summary="How these were produced">
+            Each scenario runs against a static ABC layout (set once from the history period) and a
+            quarterly full re-slot, on the same UCI Online Retail II orders. All results are
+            simulations, not measured savings. Walking speed 1.0 m/s and {data.minutes_per_move}{" "}
+            minutes per move are assumptions. Every number comes from one command:{" "}
+            <code>python -m scentra scenarios --all</code>
+          </More>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
           <div>
             <div className="metric" style={{ fontSize: 30, color: "#0f7a3d" }}>
-              {ruled.filter((s) => s.passed).length}
+              <AnimatedNumber value={ruled.filter((s) => s.passed).length} />
               <small>of {ruled.length}</small>
             </div>
             <div className="muted">pass their rule</div>
@@ -344,10 +328,8 @@ export default function TestsTab() {
           <h2 id="rerun-title" style={{ fontSize: 16 }}>
             Don't take our word for it: re-run the tests
           </h2>
-          <p className="sub" style={{ fontSize: 13.5, lineHeight: 1.55 }}>
-            Every test below can be replayed in this browser by the same Python engine (via Pyodide)
-            on the same real orders. With all {data.seeds.length} seeds the result should match the
-            published one word for word. The first run downloads about 30 MB.
+          <p className="sub" style={{ fontSize: 13.5 }}>
+            Same Python engine, same orders, right here in your browser.
           </p>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
@@ -378,11 +360,13 @@ export default function TestsTab() {
             identical to the published result
           </div>
         )}
-        <p className="muted" style={{ flexBasis: "100%", margin: 0 }}>
-          T1 and T2 re-tune the settings on year 1 (96 settings × {data.seeds.length} seeds), so the
-          first takes about 7 minutes; run them from their cards. They share one grid, so the second
-          is quick.
-        </p>
+        <More summary="What happens when I re-run?" className="more-full">
+          The engine runs through Pyodide (Python compiled for the browser); the first run downloads
+          about 30 MB. With all {data.seeds.length} seeds the result should match the published one
+          word for word. T1 and T2 re-tune the settings on year 1 (96 settings × {data.seeds.length}{" "}
+          seeds), so the first takes about 7 minutes; run them from their cards. They share one
+          grid, so the second is quick.
+        </More>
       </section>
       <section
         aria-labelledby="brief"
@@ -433,17 +417,17 @@ export default function TestsTab() {
             gap: 14,
           }}
         >
-          {shown.map((s) => (
-            <Card key={s.id} s={s} {...cardProps(s)} />
+          {shown.map((s, i) => (
+            <div
+              key={`${filter}-${s.id}`}
+              className="reveal"
+              style={{ animationDelay: `${i * 50}ms`, display: "flex" }}
+            >
+              <Card s={s} {...cardProps(s)} />
+            </div>
           ))}
         </div>
       </section>
-      <p className="muted" style={{ margin: "4px 2px 0" }}>
-        Baselines: a static ABC layout set once from the history period, and a quarterly full
-        re-slot. All results are simulations on UCI Online Retail II orders (CC BY 4.0), not
-        measured savings. Walking speed {"1.0 m/s"} and {data.minutes_per_move} minutes per move are
-        assumptions.
-      </p>
     </main>
   );
 }

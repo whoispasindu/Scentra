@@ -1,15 +1,18 @@
 import { RampStrip } from "../components/Legend";
+import { AnimatedNumber, More } from "../components/Motion";
 import WarehouseMap, { mapBounds } from "../components/WarehouseMap";
 import type { Index, RouteView, WarehouseMeta } from "../data";
 import { useDay } from "../useDay";
 
 function Route({ w, view }: { w: WarehouseMeta; view: RouteView }) {
   const { top } = mapBounds(w);
-  const points = view.path.map(([x, y]) => `${x},${(top - y).toFixed(2)}`).join(" ");
+  const d = view.path.map(([x, y], i) => `${i ? "L" : "M"}${x} ${(top - y).toFixed(2)}`).join("");
   return (
     <>
-      <polyline
-        points={points}
+      <path
+        d={d}
+        pathLength={1}
+        className="draw-route"
         fill="none"
         stroke="#eb6834"
         strokeWidth={0.45}
@@ -19,6 +22,8 @@ function Route({ w, view }: { w: WarehouseMeta; view: RouteView }) {
       {view.picks.map(([x, y], i) => (
         <circle
           key={i}
+          className="pick-pop"
+          style={{ animationDelay: `${300 + i * 60}ms` }}
           cx={x}
           cy={top - y}
           r={0.62}
@@ -53,7 +58,7 @@ export default function TopDownTab({ index, date }: { index: Index; date: string
     },
     {
       title: "Scentra",
-      sub: "Same order, same routing rule (S-shape)",
+      sub: "Same order, same route rule",
       view: order.trail,
       bins: day.trail_bins,
       delta: cut,
@@ -83,7 +88,7 @@ export default function TopDownTab({ index, date }: { index: Index; date: string
               </div>
               <div style={{ textAlign: "right" }}>
                 <div className="metric">
-                  {Math.round(p.view.metres)}
+                  <AnimatedNumber value={p.view.metres} />
                   <small>m</small>
                 </div>
                 <div className="muted">{p.view.aisles} aisles entered</div>
@@ -100,7 +105,7 @@ export default function TopDownTab({ index, date }: { index: Index; date: string
               bins={p.bins}
               label={`Route for order ${order.id} on the ${p.title}: ${Math.round(p.view.metres)} metres`}
             >
-              <Route w={w} view={p.view} />
+              <Route key={`${date}-${order.id}`} w={w} view={p.view} />
             </WarehouseMap>
           </section>
         ))}
@@ -137,11 +142,11 @@ export default function TopDownTab({ index, date }: { index: Index; date: string
           </strong>
         </span>
       </section>
-      <p className="muted" style={{ margin: 0 }}>
-        Order shown: among the day's 12–20 line orders, the one whose saving is closest to the day's
-        average. Each pair of columns is one aisle (left and right rack faces); a cell shows the
-        hottest of its levels. Simulated on real orders.
-      </p>
+      <More summary="How this order was chosen">
+        Among the day's 12–20 line orders, the one whose saving is closest to the day's average.
+        Each pair of columns is one aisle (left and right rack faces); a cell shows the hottest of
+        its levels. Simulated on real orders.
+      </More>
     </main>
   );
 }

@@ -27,18 +27,31 @@ export default function TourBar({ tab, go }: Props) {
   const previous = TOUR[index - 1];
   const next = TOUR[index + 1];
   return (
-    <aside className="tourbar no-print" aria-label="Guide">
-      <span className="badge-num">{index + 1}</span>
-      <div style={{ flex: "1 1 420px", minWidth: 0 }}>
+    <aside className="tourbar no-print" aria-label="Guide" key={tab}>
+      <span className="tour-progress" aria-hidden="true">
+        {TOUR.map((s, i) => (
+          <i key={s.tab} className={i <= index ? "is-done" : ""} />
+        ))}
+      </span>
+      <div className="tourbar-text">
         <strong>
-          Step {index + 1} of {TOUR.length}: {step.title}
+          <span className="muted">
+            {index + 1}/{TOUR.length}
+          </span>{" "}
+          {step.title}
         </strong>
         <span className="tourbar-hint">{step.hint}</span>
+        {step.more && (
+          <details className="more more-inline">
+            <summary>How to read this</summary>
+            <div className="more-body">{step.more}</div>
+          </details>
+        )}
       </div>
       <div className="tourbar-buttons">
         {previous && (
           <Link tab={previous.tab} go={go}>
-            {`← ${index === 1 ? "Back to Run" : "Back"}`}
+            ← Back
           </Link>
         )}
         {next ? (

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { RampStrip } from "../components/Legend";
+import { More } from "../components/Motion";
 import WarehouseMap, { mapBounds } from "../components/WarehouseMap";
 import type { Index, Move, WarehouseMeta } from "../data";
 import { slotAt } from "../lib/layout";
@@ -24,7 +25,11 @@ function Arrows({ w, moves }: { w: WarehouseMeta; moves: Move[] }) {
         const baseX = tipX - ux * 1.8,
           baseY = tipY - uy * 1.8;
         return (
-          <g key={m.n}>
+          <g
+            key={`${m.n}-${m.sku}`}
+            className="arrow-in"
+            style={{ animationDelay: `${m.n * 90}ms` }}
+          >
             <line
               x1={x1 + ux * 1.2}
               y1={y1 + uy * 1.2}
@@ -149,9 +154,7 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
           >
             <div>
               <h2>Tonight's move plan</h2>
-              <p className="sub">
-                Built from today's picks · approve before the night shift starts
-              </p>
+              <p className="sub">Built from today's picks</p>
             </div>
             <div className="no-print" style={{ display: "flex", gap: 10 }}>
               <button
@@ -204,7 +207,7 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
                 {total * index.minutes_per_move}
                 <small>min</small>
               </div>
-              <div className="sub">at {index.minutes_per_move} min per move (assumption)</div>
+              <div className="sub">at {index.minutes_per_move} min per move</div>
             </div>
             <div>
               <div className="metric" style={{ fontSize: 34 }}>
@@ -230,7 +233,11 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
               </thead>
               <tbody>
                 {moves.map((m) => (
-                  <tr key={m.n}>
+                  <tr
+                    key={`${date}-${m.n}`}
+                    className="row-in"
+                    style={{ animationDelay: `${m.n * 50}ms` }}
+                  >
                     <td>
                       <span className="badge-num">{m.n}</span>
                     </td>
@@ -305,10 +312,10 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
                 <span>{c.text}</span>
               </div>
             ))}
-            <p className="muted" style={{ margin: "4px 0 0" }}>
-              Checks are computed from tonight's moves. Approval and scan status are a demo workflow
-              kept in this page only.
-            </p>
+            <More summary="About these checks">
+              Checks are computed from tonight's moves. Minutes per move is an assumption. Approval
+              and scan status are a demo workflow kept in this page only.
+            </More>
           </div>
         </section>
         <section
@@ -318,9 +325,7 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
         >
           <div>
             <h2>Where the moves happen</h2>
-            <p className="sub">
-              Numbered arrows: product moves toward dispatch; its partner takes the old slot
-            </p>
+            <p className="sub">Each arrow moves a product towards dispatch</p>
           </div>
           <WarehouseMap
             w={w}
@@ -328,7 +333,7 @@ export default function MovePlanTab({ index, date }: { index: Index; date: strin
             faded
             label={`Warehouse map with ${moves.length} numbered move arrows`}
           >
-            <Arrows w={w} moves={moves} />
+            <Arrows key={date} w={w} moves={moves} />
           </WarehouseMap>
           <div
             style={{

@@ -7,6 +7,8 @@ import WarehousePreview from "../components/WarehousePreview";
 import { slotCount } from "../lib/layout";
 import { href } from "../route";
 import { NEXT_STEPS } from "../lib/tour";
+import { takeSampleRun } from "../lib/intent";
+import { AnimatedNumber, More } from "../components/Motion";
 
 const FIELDS: { key: keyof Mapping; label: string; required: boolean }[] = [
   { key: "order_id", label: "Order id", required: true },
@@ -236,7 +238,7 @@ function Results({ result, fileName }: { result: RunResult; fileName: string }) 
           <div className="kpi">
             <div className="label">Walking per order</div>
             <div className="value">
-              {Math.round(scentra.metres_per_order)}
+              <AnimatedNumber value={scentra.metres_per_order} />
               <small>m</small>
             </div>
             <div className="delta">
@@ -246,66 +248,71 @@ function Results({ result, fileName }: { result: RunResult; fileName: string }) 
           </div>
           <div className="kpi">
             <div className="label">Moves in the test period</div>
-            <div className="value">{int(scentra.moves)}</div>
+            <div className="value">
+              <AnimatedNumber value={scentra.moves} />
+            </div>
             <div className="note">quarterly re-slot: {int(quarterly.moves)}</div>
           </div>
           <div className="kpi">
             <div className="label">Net labour saved</div>
             <div className="value">
-              {signed(scentra.net_labour_hours)}
+              <AnimatedNumber value={scentra.net_labour_hours} format={(v) => signed(v)} />
               <small>h</small>
             </div>
-            <div className="note">
-              quarterly: {signed(quarterly.net_labour_hours)} h · {result.minutes_per_move} min per
-              move
-            </div>
+            <div className="note">quarterly: {signed(quarterly.net_labour_hours)} h</div>
           </div>
         </div>
-        <div className="scroll-x">
-          <table className="table" style={{ minWidth: 520, fontSize: 14 }}>
-            <thead>
-              <tr>
-                <th>Layout policy</th>
-                <th style={{ textAlign: "right" }}>Walk / order</th>
-                <th style={{ textAlign: "right" }}>vs static</th>
-                <th style={{ textAlign: "right" }}>Moves</th>
-                <th style={{ textAlign: "right" }}>Net hours</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.summary.map((s) => (
-                <tr
-                  key={s.policy}
-                  style={{
-                    background: s.policy === "scentra" ? "#eef5fd" : undefined,
-                    fontWeight: s.policy === "scentra" ? 700 : 400,
-                  }}
-                >
-                  <td>{POLICY_NAMES[s.policy]}</td>
-                  <td style={{ textAlign: "right" }}>{s.metres_per_order.toFixed(1)} m</td>
-                  <td style={{ textAlign: "right" }}>
-                    {s.policy === "static" ? "—" : `${signed(-s.walking_saved_pct, 1)}%`}
-                  </td>
-                  <td style={{ textAlign: "right" }}>{int(s.moves)}</td>
-                  <td
+        <MonthlyChart result={result} />
+        <More summary="Full comparison table">
+          <div className="scroll-x">
+            <table className="table" style={{ minWidth: 520, fontSize: 14 }}>
+              <thead>
+                <tr>
+                  <th>Layout policy</th>
+                  <th style={{ textAlign: "right" }}>Walk / order</th>
+                  <th style={{ textAlign: "right" }}>vs static</th>
+                  <th style={{ textAlign: "right" }}>Moves</th>
+                  <th style={{ textAlign: "right" }}>Net hours</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.summary.map((s) => (
+                  <tr
+                    key={s.policy}
                     style={{
-                      textAlign: "right",
-                      color:
-                        s.net_labour_hours < 0
-                          ? "#b42318"
-                          : s.net_labour_hours > 0
-                            ? "#0f7a3d"
-                            : undefined,
+                      background: s.policy === "scentra" ? "#eef5fd" : undefined,
+                      fontWeight: s.policy === "scentra" ? 700 : 400,
                     }}
                   >
-                    {signed(s.net_labour_hours)} h
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <MonthlyChart result={result} />
+                    <td>{POLICY_NAMES[s.policy]}</td>
+                    <td style={{ textAlign: "right" }}>{s.metres_per_order.toFixed(1)} m</td>
+                    <td style={{ textAlign: "right" }}>
+                      {s.policy === "static" ? "—" : `${signed(-s.walking_saved_pct, 1)}%`}
+                    </td>
+                    <td style={{ textAlign: "right" }}>{int(s.moves)}</td>
+                    <td
+                      style={{
+                        textAlign: "right",
+                        color:
+                          s.net_labour_hours < 0
+                            ? "#b42318"
+                            : s.net_labour_hours > 0
+                              ? "#0f7a3d"
+                              : undefined,
+                      }}
+                    >
+                      {signed(s.net_labour_hours)} h
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted" style={{ margin: "8px 0 0" }}>
+            Net hours = walking hours saved minus moves × {result.minutes_per_move} min
+            (assumption).
+          </p>
+        </More>
         {result.warnings.length > 0 && (
           <div className="notice">
             {result.warnings.map((w) => (
@@ -331,8 +338,8 @@ function Results({ result, fileName }: { result: RunResult; fileName: string }) 
           <div>
             <h2 style={{ fontSize: 16 }}>Tonight's move list</h2>
             <p className="sub">
-              After the last day in your file
-              {result.tonight_date ? `, ${shortDate(result.tonight_date)}` : ""} · {used} moves used
+              {result.tonight_date ? shortDate(result.tonight_date) : "After the last day"} · {used}{" "}
+              moves
             </p>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -343,7 +350,7 @@ function Results({ result, fileName }: { result: RunResult; fileName: string }) 
                 download("scentra_moves_tonight.csv", result.move_list_csv, "text/csv")
               }
             >
-              Download move list (CSV)
+              Move list (CSV)
             </button>
             <button
               type="button"
@@ -356,7 +363,7 @@ function Results({ result, fileName }: { result: RunResult; fileName: string }) 
                 )
               }
             >
-              Download all results (JSON)
+              All results (JSON)
             </button>
           </div>
         </div>
@@ -404,9 +411,9 @@ function Results({ result, fileName }: { result: RunResult; fileName: string }) 
             <p className="sub">No move clears the threshold after the last day.</p>
           )}
         </div>
-        <p className="muted" style={{ margin: 0 }}>
-          Locations read aisle-bay-side+level: A03-B21-R3 is aisle 3, bay 21, right side, level 3.
-        </p>
+        <More summary="How to read locations">
+          A03-B21-R3 is aisle 3, bay 21, right side, level 3.
+        </More>
       </section>
     </>
   );
@@ -422,15 +429,12 @@ function NextSteps() {
     >
       <div>
         <h2 id="next-title">What to look at next</h2>
-        <p className="sub">
-          Your file's results are above. These views open the full benchmark, two years of real
-          orders replayed day by day, so you can see how Scentra gets there.
-        </p>
+        <p className="sub">See how Scentra gets there, on a full year of real orders.</p>
       </div>
       <ol className="next-steps">
         {NEXT_STEPS.map((step, i) => (
           <li key={step.tab}>
-            <a href={href({ tab: step.tab, day: null })}>
+            <a href={href({ tab: step.tab, day: null })} style={{ animationDelay: `${i * 60}ms` }}>
               <span className="badge-num">{i + 2}</span>
               <span style={{ minWidth: 0 }}>
                 <strong>{step.title}</strong>
@@ -610,6 +614,13 @@ export default function RunTab({ index }: { index: Index }) {
     }
   }
 
+  const autostart = useRef(takeSampleRun());
+  useEffect(() => {
+    if (!autostart.current) return;
+    autostart.current = false;
+    void runSample();
+  });
+
   const progressPct = useMemo(() => {
     if (!progress) return 0;
     const order = ["static", "quarterly", "scentra"].indexOf(progress.policy);
@@ -635,11 +646,9 @@ export default function RunTab({ index }: { index: Index }) {
       {!file && (
         <section className="card quickstart" aria-labelledby="quickstart-title">
           <div style={{ flex: "1 1 420px", minWidth: 0 }}>
-            <h1 id="quickstart-title">Try Scentra on a warehouse in about a minute</h1>
+            <h1 id="quickstart-title">Try Scentra in about a minute</h1>
             <p className="sub">
-              Scentra learns from past orders which products are busy, then replays the rest three
-              ways: a static layout, a quarterly re-slot and Scentra's few moves a night. You see
-              the walking for each. Nothing leaves this browser.
+              Replay orders three ways and compare the walking. Nothing leaves this browser.
             </p>
           </div>
           <div className="quickstart-actions">
@@ -659,10 +668,10 @@ export default function RunTab({ index }: { index: Index }) {
             >
               Use my own order file
             </button>
-            <span className="muted">
-              Sample: 12 months of real orders, UCI Online Retail II. To use your own layout, set
-              step 1 first.
-            </span>
+            <More summary="About the sample">
+              12 months of real orders from UCI Online Retail II. To use your own layout, set step 1
+              first.
+            </More>
           </div>
         </section>
       )}
@@ -779,10 +788,10 @@ export default function RunTab({ index }: { index: Index }) {
               </span>
             </div>
             {result && <WarehousePreview w={fullWarehouse} maxHeight={220} />}
-            <p className="muted" style={{ margin: 0 }}>
+            <More summary="Assumptions">
               Walking speed {index.walking_speed_mps} m/s and minutes per move are assumptions.
               Layouts are rectangular with one dispatch point and S-shape picking routes.
-            </p>
+            </More>
           </Step>
 
           <Step n={2} title="Order lines" aside={<span className="chip chip-warn">required</span>}>
@@ -811,8 +820,8 @@ export default function RunTab({ index }: { index: Index }) {
                 </div>
                 <div className="sub" style={{ margin: 0 }}>
                   {file
-                    ? `${(file.size / 1024 / 1024).toFixed(1)} MB · read in this browser, never uploaded`
-                    : "CSV, TSV or Excel: one row per product per order"}
+                    ? `${(file.size / 1024 / 1024).toFixed(1)} MB · never uploaded`
+                    : "CSV or Excel, one row per product per order"}
                 </div>
               </div>
               <input
@@ -968,146 +977,149 @@ export default function RunTab({ index }: { index: Index }) {
             )}
           </Step>
 
-          <Step n={3} title="Settings (optional)">
-            {days.length > 1 ? (
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-                  <span>Learn from</span>
-                  <span>Test on</span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={days.length - 1}
-                  value={splitIndex}
-                  aria-label="First test day"
-                  onChange={(event) => setSplitIndex(Number(event.target.value))}
-                  style={{ width: "100%", margin: "8px 0", accentColor: "#2a78d6" }}
-                />
-                <div
-                  style={{ display: "flex", justifyContent: "space-between", gap: 10 }}
-                  className="muted"
-                >
-                  <span>
-                    {shortDate(days[0])} – {shortDate(days[splitIndex - 1])} · {splitIndex} days
-                  </span>
-                  <span style={{ textAlign: "right" }}>
-                    {shortDate(days[splitIndex])} – {shortDate(days[days.length - 1])} ·{" "}
-                    {days.length - splitIndex} days
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <p className="sub" style={{ margin: 0 }}>
-                Load orders to choose the learning and test periods.
-              </p>
-            )}
-            <div className="notice" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ fontWeight: 700 }}>Settings tuned on year 1 of the sample data</div>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
-                  gap: 10,
-                }}
-              >
-                <NumberField
-                  label="Moves per night (K)"
-                  value={settings.params.budget}
-                  min={0}
-                  max={200}
-                  onChange={(v) =>
-                    setSettings({
-                      ...settings,
-                      params: { ...settings.params, budget: Math.round(v) },
-                    })
-                  }
-                />
-                <NumberField
-                  label="Fade rate (ρ)"
-                  value={settings.params.rho}
-                  min={0.001}
-                  max={0.5}
-                  step={0.01}
-                  onChange={(v) =>
-                    setSettings({ ...settings, params: { ...settings.params, rho: v } })
-                  }
-                />
-                <NumberField
-                  label="Threshold (θ)"
-                  value={settings.params.theta}
-                  min={0}
-                  max={5}
-                  step={0.25}
-                  onChange={(v) =>
-                    setSettings({ ...settings, params: { ...settings.params, theta: v } })
-                  }
-                />
-              </div>
-              <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13.5 }}>
-                <input
-                  type="checkbox"
-                  checked={settings.params.retarget}
-                  onChange={(event) =>
-                    setSettings({
-                      ...settings,
-                      params: { ...settings.params, retarget: event.target.checked },
-                    })
-                  }
-                  style={{ width: 18, height: 18 }}
-                />
-                Re-target when a slot is already taken tonight
-              </label>
-            </div>
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>
-                Stress options <span className="muted">(synthetic, labelled in results)</span>
-              </div>
-              {[
-                { key: "extra_orders", label: "+30% more orders", on: 0.3 },
-                { key: "scan_loss", label: "Missing scans: drop 20% of scan records", on: 0.2 },
-                {
-                  key: "block_days",
-                  label: "Block the 10 bays nearest dispatch for 14 days",
-                  on: 14,
-                },
-              ].map((option) => {
-                const key = option.key as keyof RunSettings["stress"];
-                return (
-                  <label
-                    key={key}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 10,
-                      minHeight: 40,
-                      fontSize: 14,
-                    }}
+          <details className="card advanced">
+            <summary>
+              <span className="badge-num">3</span>
+              <span className="advanced-title">Settings</span>
+              <span className="muted">optional · periods, planner, stress tests</span>
+            </summary>
+            <div className="advanced-body">
+              {days.length > 1 ? (
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                    <span>Learn from</span>
+                    <span>Test on</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={days.length - 1}
+                    value={splitIndex}
+                    aria-label="First test day"
+                    onChange={(event) => setSplitIndex(Number(event.target.value))}
+                    style={{ width: "100%", margin: "8px 0", accentColor: "#2a78d6" }}
+                  />
+                  <div
+                    style={{ display: "flex", justifyContent: "space-between", gap: 10 }}
+                    className="muted"
                   >
-                    <input
-                      type="checkbox"
-                      checked={settings.stress[key] > 0}
-                      onChange={(event) =>
-                        setSettings({
-                          ...settings,
-                          stress: {
-                            ...settings.stress,
-                            [key]: event.target.checked ? option.on : 0,
-                          },
-                        })
-                      }
-                      style={{ width: 18, height: 18 }}
-                    />
-                    {option.label}
-                  </label>
-                );
-              })}
+                    <span>
+                      {shortDate(days[0])} – {shortDate(days[splitIndex - 1])} · {splitIndex} days
+                    </span>
+                    <span style={{ textAlign: "right" }}>
+                      {shortDate(days[splitIndex])} – {shortDate(days[days.length - 1])} ·{" "}
+                      {days.length - splitIndex} days
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <p className="sub" style={{ margin: 0 }}>
+                  Load orders to choose the learning and test periods.
+                </p>
+              )}
+              <div className="notice" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ fontWeight: 700 }}>Planner (tuned on year 1 of the sample)</div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
+                    gap: 10,
+                  }}
+                >
+                  <NumberField
+                    label="Moves per night (K)"
+                    value={settings.params.budget}
+                    min={0}
+                    max={200}
+                    onChange={(v) =>
+                      setSettings({
+                        ...settings,
+                        params: { ...settings.params, budget: Math.round(v) },
+                      })
+                    }
+                  />
+                  <NumberField
+                    label="Fade rate (ρ)"
+                    value={settings.params.rho}
+                    min={0.001}
+                    max={0.5}
+                    step={0.01}
+                    onChange={(v) =>
+                      setSettings({ ...settings, params: { ...settings.params, rho: v } })
+                    }
+                  />
+                  <NumberField
+                    label="Threshold (θ)"
+                    value={settings.params.theta}
+                    min={0}
+                    max={5}
+                    step={0.25}
+                    onChange={(v) =>
+                      setSettings({ ...settings, params: { ...settings.params, theta: v } })
+                    }
+                  />
+                </div>
+                <label style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13.5 }}>
+                  <input
+                    type="checkbox"
+                    checked={settings.params.retarget}
+                    onChange={(event) =>
+                      setSettings({
+                        ...settings,
+                        params: { ...settings.params, retarget: event.target.checked },
+                      })
+                    }
+                    style={{ width: 18, height: 18 }}
+                  />
+                  Re-target when a slot is already taken tonight
+                </label>
+              </div>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>
+                  Stress tests <span className="muted">(synthetic, labelled)</span>
+                </div>
+                {[
+                  { key: "extra_orders", label: "+30% more orders", on: 0.3 },
+                  { key: "scan_loss", label: "Missing scans: drop 20% of scan records", on: 0.2 },
+                  {
+                    key: "block_days",
+                    label: "Block the 10 bays nearest dispatch for 14 days",
+                    on: 14,
+                  },
+                ].map((option) => {
+                  const key = option.key as keyof RunSettings["stress"];
+                  return (
+                    <label
+                      key={key}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10,
+                        minHeight: 40,
+                        fontSize: 14,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={settings.stress[key] > 0}
+                        onChange={(event) =>
+                          setSettings({
+                            ...settings,
+                            stress: {
+                              ...settings.stress,
+                              [key]: event.target.checked ? option.on : 0,
+                            },
+                          })
+                        }
+                        style={{ width: 18, height: 18 }}
+                      />
+                      {option.label}
+                    </label>
+                  );
+                })}
+              </div>
             </div>
-            <p className="muted" style={{ margin: 0 }}>
-              Runs static, quarterly re-slot and Scentra on the same orders, inside this browser.
-              The same Python engine produces every number on this site.
-            </p>
-          </Step>
+          </details>
           {error && (
             <div className="error" role="alert">
               {error}
@@ -1138,16 +1150,12 @@ export default function RunTab({ index }: { index: Index }) {
               aria-labelledby="plan-title"
             >
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                <div>
-                  <h2 id="plan-title">Your warehouse from above</h2>
-                  <p className="sub">Updates as you change step 1</p>
-                </div>
+                <h2 id="plan-title">Your warehouse from above</h2>
                 <span className="muted">{int(slots)} pick slots</span>
               </div>
               <WarehousePreview w={fullWarehouse} />
-              <p className="sub" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>
-                Dark bays are the shortest walk from dispatch. Scentra learns which products are
-                busy from your orders and, a few moves each night, keeps them in the dark bays.
+              <p className="sub" style={{ margin: 0, fontSize: 14 }}>
+                Scentra keeps the busiest products in the dark bays, nearest dispatch.
               </p>
             </section>
           )}
