@@ -19,6 +19,7 @@ class SlotGeometry:
     y: np.ndarray
     cost: np.ndarray
     order: np.ndarray
+    rank: np.ndarray
 
 
 @dataclass(frozen=True)
@@ -91,6 +92,9 @@ class Warehouse:
         x = aisle * self.aisle_pitch
         y = (bay + 0.5) * self.bay_width
         cost = 2 * np.abs(x - self.x_dispatch) + y / 10.0
+        order = np.argsort(cost, kind="stable")
+        rank = np.empty_like(order)
+        rank[order] = np.arange(len(order))
         return SlotGeometry(
             aisle=aisle,
             bay=bay,
@@ -99,7 +103,8 @@ class Warehouse:
             x=x,
             y=y,
             cost=cost,
-            order=np.argsort(cost, kind="stable"),
+            order=order,
+            rank=rank,
         )
 
     def label(self, slot: int) -> str:

@@ -81,6 +81,40 @@ def propose_constrained_targets(
     return candidates, targets, slot_value, np.argsort(-benefit, kind="stable")
 
 
+def next_target(
+    sku: int,
+    after_slot: int,
+    current: int,
+    trail: np.ndarray,
+    theta: float,
+    occupant: np.ndarray,
+    used_slots: set[int],
+    used_skus: set[int],
+    warehouse: Warehouse,
+    constraints: Constraints | None,
+) -> int | None:
+    """The next slot after after_slot (in dispatch order) that sku may still take tonight."""
+    geometry = warehouse.geometry
+    cost_limit = geometry.cost[current] - config.MIN_GAIN_DISTANCE
+    for slot in geometry.order[geometry.rank[after_slot] + 1 :]:
+        slot = int(slot)
+        if geometry.cost[slot] >= cost_limit:
+            return None
+        if slot in used_slots:
+            continue
+        if constraints is not None and not constraints.sku_may_use(sku, slot):
+            continue
+        resident = int(occupant[slot])
+        if resident < 0:
+            return slot
+        if resident in used_skus or trail[sku] <= (1 + theta) * trail[resident]:
+            continue
+        if constraints is not None and not constraints.sku_may_use(resident, current):
+            continue
+        return slot
+    return None
+
+
 def heal(
     slot_of: np.ndarray,
     trail: np.ndarray,
@@ -88,8 +122,13 @@ def heal(
     theta: float,
     warehouse: Warehouse = DEFAULT_WAREHOUSE,
     constraints: Constraints | None = None,
+    retarget: bool = False,
 ) -> list[Move]:
-    """Run one nightly planning pass, mutating slot_of and returning the moves made."""
+    """Run one nightly planning pass, mutating slot_of and returning the moves made.
+
+    With retarget, a candidate whose target is already taken tonight tries the next eligible
+    slot instead of being skipped (the reference planner skips it).
+    """
     occupant = occupancy(slot_of, warehouse.n_slots)
     if constraints is None:
         candidates, targets, _, order = propose_targets(slot_of, trail, occupant, theta, warehouse)
@@ -106,19 +145,38 @@ def heal(
             break
         sku, target = int(candidates[index]), int(targets[index])
         current = int(slot_of[sku])
-        if target in used_slots or current in used_slots or sku in used_skus:
+        if current in used_slots or sku in used_skus:
             continue
         resident = int(occupant[target])
-        if resident >= 0 and resident in used_skus:
-            continue
-        if resident >= 0 and trail[sku] <= (1 + theta) * trail[resident]:
-            continue
-        if (
-            resident >= 0
-            and constraints is not None
-            and not constraints.sku_may_use(resident, current)
-        ):
-            continue
+        blocked_target = (
+            target in used_slots
+            or (resident >= 0 and resident in used_skus)
+            or (resident >= 0 and trail[sku] <= (1 + theta) * trail[resident])
+            or (
+                resident >= 0
+                and constraints is not None
+                and not constraints.sku_may_use(resident, current)
+            )
+        )
+        if blocked_target:
+            if not retarget:
+                continue
+            alternative = next_target(
+                sku,
+                target,
+                current,
+                trail,
+                theta,
+                occupant,
+                used_slots,
+                used_skus,
+                warehouse,
+                constraints,
+            )
+            if alternative is None:
+                continue
+            target = alternative
+            resident = int(occupant[target])
         cost = 1 if resident < 0 else 2
         if spent + cost > budget:
             continue

@@ -1,0 +1,66 @@
+# Scenarios for the Round 2 brief: normal conditions plus stress and exception cases.
+# Each records input, baseline, result and metric. Synthetic data is labelled synthetic.
+seeds: [1, 2, 3, 4, 5]
+minutes_per_move: 5
+
+scenarios:
+  - id: N1
+    kind: full_year
+    type: normal
+    title: Full test year, real orders
+    min_reduction_pct: 15
+
+  - id: N2
+    kind: peak
+    type: normal
+    title: Christmas peak, Sep to Nov 2011
+    months: ["2011-09", "2011-10", "2011-11"]
+    min_reduction_pct: 20
+
+  - id: X1
+    kind: extra_orders
+    type: stress
+    title: 30% more orders
+    fraction: 0.30
+    min_reduction_pct: 15
+
+  - id: X2
+    kind: missing_scans
+    type: exception
+    title: Bad scan data (missing scans)
+    random_rates: [0.10, 0.20, 0.30]
+    biased: {rate: 0.50, aisles: [0, 1, 2, 3, 4]}
+    max_degradation_pct: 2
+
+  - id: X3
+    kind: blocked_area
+    type: exception
+    title: Blocked aisle section near dispatch
+    aisle: 9
+    first_bay: 0
+    last_bay: 9
+    start: "2011-11-01"
+    picking_days: 14
+    after_days: 30
+
+  - id: X4
+    kind: new_products
+    type: exception
+    title: Missing stock record, new products with no slot
+    scout: 2.0
+
+  - id: X5
+    kind: surge
+    type: stress
+    title: Sudden hit on a slow-moving product
+    start: "2011-03-01"
+    picking_days: 30
+    share: 0.15
+    max_days: 7
+
+  - id: C1
+    kind: constraints
+    type: safety
+    title: Cold-chain and heavy-item rules
+    cold_share: 0.05
+    heavy_share: 0.10

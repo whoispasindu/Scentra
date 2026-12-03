@@ -43,6 +43,7 @@ class PlannerParams:
     theta: float = 0.5
     budget: int = 10
     scout: float = 0.0
+    retarget: bool = False
 
 
 DEFAULT_PARAMS = PlannerParams()

@@ -4,7 +4,7 @@ from pathlib import Path
 import typer
 
 from scentra import benchmark as bench
-from scentra import config, data, evidence, orders, runner
+from scentra import config, data, evidence, orders, runner, scenarios
 from scentra.custom import run_custom
 from scentra.layout import DISPATCH_POSITIONS, Warehouse
 
@@ -142,6 +142,26 @@ def load_upload(
     columns = resolve_columns(list(table.columns), order_id, sku, date, quantity, name)
     lines, report = orders.load_orders(table, columns, orders.CleaningRules(dayfirst=dayfirst))
     return columns, lines, report
+
+
+@app.command("scenarios")
+def scenarios_command(
+    all_scenarios: bool = typer.Option(False, "--all", help="Run every scenario"),
+    only: str = typer.Option("", help="Comma-separated ids, e.g. N1,X1"),
+    jobs: int = typer.Option(runner.default_jobs(), help="Parallel worker processes"),
+) -> None:
+    """Run the normal, stress and exception scenarios; prints pass/fail and writes
+    results/scenarios.json."""
+    ids = [i.strip() for i in only.split(",") if i.strip()] or None
+    if not all_scenarios and ids is None:
+        raise typer.BadParameter("pass --all or --only")
+    found = scenarios.run_scenarios(data.load_workload(), ids, jobs, typer.echo)
+    typer.echo(f"{'id':<4}{'type':<11}{'result':<6} title")
+    for item in found["scenarios"]:
+        verdict = "PASS" if item["passed"] else "FAIL"
+        typer.echo(f"{item['id']:<4}{item['type']:<11}{verdict:<6} {item['title']}")
+    name = "scenarios.json" if ids is None else f"scenarios_{'_'.join(ids)}.json"
+    typer.echo(f"written: {bench.write_json(found, name)}")
 
 
 @app.command("check")

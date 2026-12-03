@@ -12,6 +12,7 @@ from scentra.routing import route_distances
 from scentra.workload import PickDay, Workload
 
 EVACUATION_DEMAND_DAYS = 30
+BUMP_DEMAND_RATIO = 0.25
 
 
 @dataclass(frozen=True)
@@ -153,26 +154,53 @@ class Twin:
         return self.reslot(counts)
 
     def evacuate_blocked(self) -> int:
-        """Move every product out of blocked slots, busiest first, into the best free slot."""
+        """Empty the blocked slots, busiest product first. Each takes the nearest slot it may use
+        that is free or holds a much slower product (under a quarter of its recent demand); the
+        slower product is bumped to the best free slot."""
         assert self.constraints is not None
+        rules = self.constraints
         geometry = self.warehouse.geometry
-        stranded = np.nonzero(
-            (self.slot_of >= 0) & self.constraints.blocked[np.maximum(self.slot_of, 0)]
-        )[0]
+        stranded = np.nonzero((self.slot_of >= 0) & rules.blocked[np.maximum(self.slot_of, 0)])[0]
         if len(stranded) == 0:
             return 0
         recent = self.recent_counts[-EVACUATION_DEMAND_DAYS:]
         demand = np.sum(recent, axis=0) if recent else np.zeros(self.workload.n_skus)
         occupant = occupancy(self.slot_of, self.warehouse.n_slots)
+        settled: set[int] = set()
         moved = 0
+
+        def best_free(sku: int) -> int | None:
+            open_slots = (occupant < 0) & rules.allowed(rules.sku_class[sku])
+            ordered = geometry.order[open_slots[geometry.order]]
+            return int(ordered[0]) if len(ordered) else None
+
         for sku in stranded[np.argsort(-demand[stranded], kind="stable")]:
-            allowed = self.constraints.allowed(self.constraints.sku_class[sku])
-            free = geometry.order[(occupant < 0)[geometry.order] & allowed[geometry.order]]
-            if len(free) == 0:
-                raise ValueError("not enough free slots to empty the blocked area")
+            sku = int(sku)
+            allowed = rules.allowed(rules.sku_class[sku])
+            target = None
+            for slot in geometry.order:
+                slot = int(slot)
+                if not allowed[slot] or slot in settled:
+                    continue
+                resident = int(occupant[slot])
+                if resident < 0:
+                    target = slot
+                    break
+                slower = demand[resident] < BUMP_DEMAND_RATIO * demand[sku]
+                if slower and best_free(resident) is not None:
+                    bumped_to = best_free(resident)
+                    occupant[slot] = -1
+                    self.slot_of[resident] = bumped_to
+                    occupant[bumped_to] = resident
+                    moved += 1
+                    target = slot
+                    break
+            if target is None:
+                raise ValueError("not enough open slots to empty the blocked area")
             occupant[self.slot_of[sku]] = -1
-            self.slot_of[sku] = free[0]
-            occupant[free[0]] = sku
+            self.slot_of[sku] = target
+            occupant[target] = sku
+            settled.add(target)
             moved += 1
         self.moves += moved
         self.emergency_moves += moved
@@ -199,6 +227,7 @@ class Twin:
             self.params.theta,
             self.warehouse,
             self.constraints,
+            self.params.retarget,
         )
         self.moves += sum(move.cost for move in moves)
         return moves
@@ -217,6 +246,8 @@ class Twin:
         total_metres, orders, lines = 0.0, 0, 0
         monthly_metres: dict[str, float] = {}
         monthly_orders: dict[str, int] = {}
+        daily_metres: list[float] = []
+        daily_orders: list[int] = []
         for index, day in enumerate(self.workload.days):
             emergency = 0
             if self.constraints is not None and self.constraints.blockages:
@@ -228,6 +259,8 @@ class Twin:
             order_metres = self.route_day(day)
             slot_of_at_pick = self.slot_of.copy() if observer else self.slot_of
             metres = float(order_metres.sum())
+            daily_metres.append(metres)
+            daily_orders.append(day.n_orders)
             total_metres += metres
             orders += day.n_orders
             lines += len(day.row_skus)
@@ -266,6 +299,8 @@ class Twin:
             blocked_picks=self.blocked_picks,
             monthly_metres=monthly_metres,
             monthly_orders=monthly_orders,
+            daily_metres=daily_metres,
+            daily_orders=daily_orders,
         )
 
 

@@ -23,6 +23,8 @@ class RunResult:
     blocked_picks: int = 0
     monthly_metres: dict[str, float] = field(default_factory=dict)
     monthly_orders: dict[str, int] = field(default_factory=dict)
+    daily_metres: list[float] = field(default_factory=list, repr=False)
+    daily_orders: list[int] = field(default_factory=list, repr=False)
 
     @property
     def km(self) -> float:
@@ -40,8 +42,17 @@ class RunResult:
     def monthly_metres_per_order(self) -> dict[str, float]:
         return {m: d / self.monthly_orders[m] for m, d in self.monthly_metres.items()}
 
-    def to_dict(self) -> dict:
+    def window_metres_per_order(self, first_day: int, last_day: int) -> float:
+        """Walking per order over picking days first_day..last_day-1 (zero-based)."""
+        metres = sum(self.daily_metres[first_day:last_day])
+        orders = sum(self.daily_orders[first_day:last_day])
+        return metres / orders if orders else float("nan")
+
+    def to_dict(self, include_daily: bool = False) -> dict:
         record = asdict(self)
+        if not include_daily:
+            record.pop("daily_metres")
+            record.pop("daily_orders")
         record.update(
             km=self.km,
             metres_per_order=self.metres_per_order,
