@@ -4,7 +4,7 @@ from pathlib import Path
 import typer
 
 from scentra import benchmark as bench
-from scentra import config, data, evidence, orders, runner, scenarios
+from scentra import config, data, evidence, orders, runner, scenarios, tuning
 from scentra.custom import run_custom
 from scentra.layout import DISPATCH_POSITIONS, Warehouse
 
@@ -158,10 +158,45 @@ def scenarios_command(
     found = scenarios.run_scenarios(data.load_workload(), ids, jobs, typer.echo)
     typer.echo(f"{'id':<4}{'type':<11}{'result':<6} title")
     for item in found["scenarios"]:
-        verdict = "PASS" if item["passed"] else "FAIL"
+        verdict = scenarios.verdict(item["passed"])
         typer.echo(f"{item['id']:<4}{item['type']:<11}{verdict:<6} {item['title']}")
     name = "scenarios.json" if ids is None else f"scenarios_{'_'.join(ids)}.json"
     typer.echo(f"written: {bench.write_json(found, name)}")
+
+
+@app.command("tune")
+def tune_command(
+    validate: str = typer.Option(
+        "2010-06-01:2010-12-01", help="Validation replay FROM:TO (TO exclusive); history before"
+    ),
+    minutes_per_move: float = typer.Option(config.MINUTES_PER_MOVE),
+    seeds: str = typer.Option("1-5", help="Seeds such as 1-5"),
+    jobs: int = typer.Option(runner.default_jobs(), help="Parallel worker processes"),
+) -> None:
+    """Grid-search rho, theta, K and re-targeting on year 1 only; writes results/tuning.json."""
+    start, end = validate.split(":")
+    workload = data.load_window_workload(start, end)
+    ctx = scenarios.Context(workload, bench.parse_seeds(seeds), minutes_per_move, jobs)
+    cells = tuning.evaluate_grid(workload, ctx.seeds, ctx.run)
+    chosen = tuning.choose(cells, minutes_per_move)
+    ranked = sorted(cells, key=lambda c: -c.net_hours(minutes_per_move))
+    typer.echo(f"{'K':>4}{'rho':>7}{'theta':>7}{'retarget':>10}{'walk':>8}{'moves':>8}{'net h':>8}")
+    for cell in ranked[:10]:
+        typer.echo(
+            f"{cell.budget:>4}{cell.rho:>7}{cell.theta:>7}{str(cell.retarget):>10}"
+            f"{cell.metres_per_order:>8.1f}{cell.moves:>8,.0f}"
+            f"{cell.net_hours(minutes_per_move):>+8,.0f}"
+        )
+    typer.echo(f"chosen (tie rule: within 2% of best net, least walking): {chosen}")
+    payload = {
+        "history_until": start,
+        "validation": [start, end],
+        "minutes_per_move": minutes_per_move,
+        "seeds": ctx.seeds,
+        "chosen": tuning.cell_dict(chosen, minutes_per_move),
+        "cells": [tuning.cell_dict(c, minutes_per_move) for c in cells],
+    }
+    typer.echo(f"written: {bench.write_json(payload, 'tuning.json')}")
 
 
 @app.command("check")

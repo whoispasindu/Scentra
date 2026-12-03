@@ -2,6 +2,10 @@
 # Each records input, baseline, result and metric. Synthetic data is labelled synthetic.
 seeds: [1, 2, 3, 4, 5]
 minutes_per_move: 5
+# Scentra settings chosen by `scentra tune` on year 1 only (history Dec 2009 - May 2010,
+# validation Jun - Nov 2010). T2 checks they still match results/tuning.json.
+planner: {rho: 0.05, theta: 1.0, budget: 10, retarget: true}
+round1_planner: {rho: 0.02, theta: 0.5, budget: 10, retarget: false}
 
 scenarios:
   - id: N1
@@ -64,3 +68,26 @@ scenarios:
     title: Cold-chain and heavy-item rules
     cold_share: 0.05
     heavy_share: 0.10
+
+  - id: T1
+    kind: move_cost
+    type: tuning
+    title: Move cost 2 to 20 minutes with auto-tuned settings
+    minutes_per_move: [2, 5, 10, 20]
+    validate_from: "2010-06-01"
+    validate_to: "2010-12-01"
+
+  - id: T2
+    kind: out_of_sample
+    type: tuning
+    title: Tune on year 1 only, test once on year 2
+    validate_from: "2010-06-01"
+    validate_to: "2010-12-01"
+
+  - id: G1
+    kind: gap
+    type: method
+    title: Planner vs exact optimum on a 200-product sub-problem
+    date: "2011-06-01"
+    products: 200
+    budget: 10

@@ -1,0 +1,987 @@
+{
+ "history_until": "2010-06-01",
+ "validation": [
+  "2010-06-01",
+  "2010-12-01"
+ ],
+ "minutes_per_move": 5.0,
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "chosen": {
+  "rho": 0.05,
+  "theta": 1.0,
+  "budget": 10,
+  "retarget": true,
+  "metres_per_order": 303.70240397409736,
+  "moves": 1553.8,
+  "walking_hours_saved": 266.87746666666686,
+  "net_labour_hours": 137.39413333333354
+ },
+ "cells": [
+  {
+   "rho": 0.01,
+   "theta": 0.25,
+   "budget": 2,
+   "retarget": false,
+   "metres_per_order": 351.536017031846,
+   "moves": 238.4,
+   "walking_hours_saved": 117.09182222222225,
+   "net_labour_hours": 97.22515555555557
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.25,
+   "budget": 2,
+   "retarget": true,
+   "metres_per_order": 348.72837399095187,
+   "moves": 312.0,
+   "walking_hours_saved": 125.88364444444437,
+   "net_labour_hours": 99.88364444444437
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.25,
+   "budget": 5,
+   "retarget": false,
+   "metres_per_order": 336.2929690410716,
+   "moves": 765.4,
+   "walking_hours_saved": 164.8237333333334,
+   "net_labour_hours": 101.04040000000006
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.25,
+   "budget": 5,
+   "retarget": true,
+   "metres_per_order": 334.8543032023419,
+   "moves": 747.4,
+   "walking_hours_saved": 169.32875555555546,
+   "net_labour_hours": 107.04542222222213
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.25,
+   "budget": 10,
+   "retarget": false,
+   "metres_per_order": 333.03422336556383,
+   "moves": 1323.0,
+   "walking_hours_saved": 175.02813333333313,
+   "net_labour_hours": 64.77813333333313
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.25,
+   "budget": 10,
+   "retarget": true,
+   "metres_per_order": 316.24797658121173,
+   "moves": 1560.0,
+   "walking_hours_saved": 227.59239999999994,
+   "net_labour_hours": 97.59239999999994
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.25,
+   "budget": 20,
+   "retarget": false,
+   "metres_per_order": 331.50240752239864,
+   "moves": 2012.4,
+   "walking_hours_saved": 179.82484444444444,
+   "net_labour_hours": 12.124844444444449
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.25,
+   "budget": 20,
+   "retarget": true,
+   "metres_per_order": 302.12094029983143,
+   "moves": 3120.0,
+   "walking_hours_saved": 271.82964444444445,
+   "net_labour_hours": 11.829644444444455
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.5,
+   "budget": 2,
+   "retarget": false,
+   "metres_per_order": 347.357608444957,
+   "moves": 227.8,
+   "walking_hours_saved": 130.1760444444443,
+   "net_labour_hours": 111.19271111111097
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.5,
+   "budget": 2,
+   "retarget": true,
+   "metres_per_order": 343.98127206599827,
+   "moves": 312.0,
+   "walking_hours_saved": 140.7486666666669,
+   "net_labour_hours": 114.7486666666669
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.5,
+   "budget": 5,
+   "retarget": false,
+   "metres_per_order": 336.9670895058991,
+   "moves": 766.4,
+   "walking_hours_saved": 162.71279999999985,
+   "net_labour_hours": 98.84613333333317
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.5,
+   "budget": 5,
+   "retarget": true,
+   "metres_per_order": 332.1753357580058,
+   "moves": 755.0,
+   "walking_hours_saved": 177.71764444444452,
+   "net_labour_hours": 114.80097777777786
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.5,
+   "budget": 10,
+   "retarget": false,
+   "metres_per_order": 333.99175374789314,
+   "moves": 1173.4,
+   "walking_hours_saved": 172.02973333333335,
+   "net_labour_hours": 74.24640000000002
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.5,
+   "budget": 10,
+   "retarget": true,
+   "metres_per_order": 310.9409385256809,
+   "moves": 1560.0,
+   "walking_hours_saved": 244.21079999999992,
+   "net_labour_hours": 114.21079999999992
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.5,
+   "budget": 20,
+   "retarget": false,
+   "metres_per_order": 333.0721334161271,
+   "moves": 1606.0,
+   "walking_hours_saved": 174.90942222222202,
+   "net_labour_hours": 41.07608888888868
+  },
+  {
+   "rho": 0.01,
+   "theta": 0.5,
+   "budget": 20,
+   "retarget": true,
+   "metres_per_order": 299.5754315621397,
+   "moves": 3120.0,
+   "walking_hours_saved": 279.80062222222193,
+   "net_labour_hours": 19.800622222221932
+  },
+  {
+   "rho": 0.01,
+   "theta": 1.0,
+   "budget": 2,
+   "retarget": false,
+   "metres_per_order": 346.59869777344096,
+   "moves": 212.2,
+   "walking_hours_saved": 132.55248888888892,
+   "net_labour_hours": 114.86915555555558
+  },
+  {
+   "rho": 0.01,
+   "theta": 1.0,
+   "budget": 2,
+   "retarget": true,
+   "metres_per_order": 339.6361075135279,
+   "moves": 312.0,
+   "walking_hours_saved": 154.3550666666666,
+   "net_labour_hours": 128.3550666666666
+  },
+  {
+   "rho": 0.01,
+   "theta": 1.0,
+   "budget": 5,
+   "retarget": false,
+   "metres_per_order": 336.921032555664,
+   "moves": 719.2,
+   "walking_hours_saved": 162.85702222222216,
+   "net_labour_hours": 102.92368888888882
+  },
+  {
+   "rho": 0.01,
+   "theta": 1.0,
+   "budget": 5,
+   "retarget": true,
+   "metres_per_order": 326.18079304532955,
+   "moves": 774.0,
+   "walking_hours_saved": 196.48888888888877,
+   "net_labour_hours": 131.98888888888877
+  },
+  {
+   "rho": 0.01,
+   "theta": 1.0,
+   "budget": 10,
+   "retarget": false,
+   "metres_per_order": 335.91916260090477,
+   "moves": 957.2,
+   "walking_hours_saved": 165.99426666666673,
+   "net_labour_hours": 86.22760000000007
+  },
+  {
+   "rho": 0.01,
+   "theta": 1.0,
+   "budget": 10,
+   "retarget": true,
+   "metres_per_order": 309.4610130400071,
+   "moves": 1560.0,
+   "walking_hours_saved": 248.84502222222213,
+   "net_labour_hours": 118.84502222222213
+  },
+  {
+   "rho": 0.01,
+   "theta": 1.0,
+   "budget": 20,
+   "retarget": false,
+   "metres_per_order": 335.4821112392443,
+   "moves": 1120.0,
+   "walking_hours_saved": 167.3628444444443,
+   "net_labour_hours": 74.02951111111098
+  },
+  {
+   "rho": 0.01,
+   "theta": 1.0,
+   "budget": 20,
+   "retarget": true,
+   "metres_per_order": 299.4302634613679,
+   "moves": 3120.0,
+   "walking_hours_saved": 280.2551999999999,
+   "net_labour_hours": 20.25519999999989
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.25,
+   "budget": 2,
+   "retarget": false,
+   "metres_per_order": 353.63963452497126,
+   "moves": 251.0,
+   "walking_hours_saved": 110.50457777777747,
+   "net_labour_hours": 89.5879111111108
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.25,
+   "budget": 2,
+   "retarget": true,
+   "metres_per_order": 351.32300541115944,
+   "moves": 311.6,
+   "walking_hours_saved": 117.75884444444443,
+   "net_labour_hours": 91.79217777777777
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.25,
+   "budget": 5,
+   "retarget": false,
+   "metres_per_order": 337.00566663709753,
+   "moves": 751.0,
+   "walking_hours_saved": 162.59199999999993,
+   "net_labour_hours": 100.00866666666658
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.25,
+   "budget": 5,
+   "retarget": true,
+   "metres_per_order": 336.2942464295218,
+   "moves": 723.8,
+   "walking_hours_saved": 164.81973333333352,
+   "net_labour_hours": 104.50306666666685
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.25,
+   "budget": 10,
+   "retarget": false,
+   "metres_per_order": 326.552385345516,
+   "moves": 1374.0,
+   "walking_hours_saved": 195.32528888888848,
+   "net_labour_hours": 80.82528888888848
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.25,
+   "budget": 10,
+   "retarget": true,
+   "metres_per_order": 314.29385611638435,
+   "moves": 1559.2,
+   "walking_hours_saved": 233.71151111111084,
+   "net_labour_hours": 103.7781777777775
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.25,
+   "budget": 20,
+   "retarget": false,
+   "metres_per_order": 324.16884946331936,
+   "moves": 2261.0,
+   "walking_hours_saved": 202.7890666666668,
+   "net_labour_hours": 14.372400000000141
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.25,
+   "budget": 20,
+   "retarget": true,
+   "metres_per_order": 297.6402448327863,
+   "moves": 3120.0,
+   "walking_hours_saved": 285.8604444444444,
+   "net_labour_hours": 25.860444444444397
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.5,
+   "budget": 2,
+   "retarget": false,
+   "metres_per_order": 349.4908897365387,
+   "moves": 242.6,
+   "walking_hours_saved": 123.49591111111101,
+   "net_labour_hours": 103.27924444444434
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.5,
+   "budget": 2,
+   "retarget": true,
+   "metres_per_order": 346.8033637895857,
+   "moves": 312.0,
+   "walking_hours_saved": 131.91159999999994,
+   "net_labour_hours": 105.91159999999994
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.5,
+   "budget": 5,
+   "retarget": false,
+   "metres_per_order": 333.5928253348709,
+   "moves": 750.0,
+   "walking_hours_saved": 173.27893333333344,
+   "net_labour_hours": 110.77893333333344
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.5,
+   "budget": 5,
+   "retarget": true,
+   "metres_per_order": 330.74923090570394,
+   "moves": 723.2,
+   "walking_hours_saved": 182.1833333333333,
+   "net_labour_hours": 121.91666666666664
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.5,
+   "budget": 10,
+   "retarget": false,
+   "metres_per_order": 327.16148673822397,
+   "moves": 1248.6,
+   "walking_hours_saved": 193.4179555555556,
+   "net_labour_hours": 89.36795555555561
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.5,
+   "budget": 10,
+   "retarget": true,
+   "metres_per_order": 307.2638481327065,
+   "moves": 1559.8,
+   "walking_hours_saved": 255.72519999999986,
+   "net_labour_hours": 125.74186666666654
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.5,
+   "budget": 20,
+   "retarget": false,
+   "metres_per_order": 324.99996096868625,
+   "moves": 1881.0,
+   "walking_hours_saved": 200.18653333333322,
+   "net_labour_hours": 43.436533333333216
+  },
+  {
+   "rho": 0.02,
+   "theta": 0.5,
+   "budget": 20,
+   "retarget": true,
+   "metres_per_order": 292.0136751530205,
+   "moves": 3120.0,
+   "walking_hours_saved": 303.4794222222223,
+   "net_labour_hours": 43.4794222222223
+  },
+  {
+   "rho": 0.02,
+   "theta": 1.0,
+   "budget": 2,
+   "retarget": false,
+   "metres_per_order": 346.1430533132264,
+   "moves": 226.2,
+   "walking_hours_saved": 133.97928888888882,
+   "net_labour_hours": 115.12928888888882
+  },
+  {
+   "rho": 0.02,
+   "theta": 1.0,
+   "budget": 2,
+   "retarget": true,
+   "metres_per_order": 341.4071214406103,
+   "moves": 312.0,
+   "walking_hours_saved": 148.8093333333333,
+   "net_labour_hours": 122.80933333333331
+  },
+  {
+   "rho": 0.02,
+   "theta": 1.0,
+   "budget": 5,
+   "retarget": false,
+   "metres_per_order": 333.0953393063071,
+   "moves": 718.6,
+   "walking_hours_saved": 174.83675555555556,
+   "net_labour_hours": 114.95342222222223
+  },
+  {
+   "rho": 0.02,
+   "theta": 1.0,
+   "budget": 5,
+   "retarget": true,
+   "metres_per_order": 326.04557438126494,
+   "moves": 750.4,
+   "walking_hours_saved": 196.91231111111114,
+   "net_labour_hours": 134.3789777777778
+  },
+  {
+   "rho": 0.02,
+   "theta": 1.0,
+   "budget": 10,
+   "retarget": false,
+   "metres_per_order": 328.9184777787635,
+   "moves": 1049.4,
+   "walking_hours_saved": 187.9161333333331,
+   "net_labour_hours": 100.4661333333331
+  },
+  {
+   "rho": 0.02,
+   "theta": 1.0,
+   "budget": 10,
+   "retarget": true,
+   "metres_per_order": 304.7634595937195,
+   "moves": 1560.0,
+   "walking_hours_saved": 263.55488888888885,
+   "net_labour_hours": 133.55488888888885
+  },
+  {
+   "rho": 0.02,
+   "theta": 1.0,
+   "budget": 20,
+   "retarget": false,
+   "metres_per_order": 327.5516721369645,
+   "moves": 1400.6,
+   "walking_hours_saved": 192.19613333333305,
+   "net_labour_hours": 75.47946666666638
+  },
+  {
+   "rho": 0.02,
+   "theta": 1.0,
+   "budget": 20,
+   "retarget": true,
+   "metres_per_order": 291.24905881309326,
+   "moves": 3120.0,
+   "walking_hours_saved": 305.87373333333323,
+   "net_labour_hours": 45.873733333333234
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.25,
+   "budget": 2,
+   "retarget": false,
+   "metres_per_order": 358.6436476536859,
+   "moves": 270.2,
+   "walking_hours_saved": 94.83506666666632,
+   "net_labour_hours": 72.31839999999966
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.25,
+   "budget": 2,
+   "retarget": true,
+   "metres_per_order": 355.9613448061741,
+   "moves": 310.4,
+   "walking_hours_saved": 103.23439999999968,
+   "net_labour_hours": 77.367733333333
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.25,
+   "budget": 5,
+   "retarget": false,
+   "metres_per_order": 341.9842881220615,
+   "moves": 697.4,
+   "walking_hours_saved": 147.00200000000015,
+   "net_labour_hours": 88.88533333333348
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.25,
+   "budget": 5,
+   "retarget": true,
+   "metres_per_order": 342.0876430408942,
+   "moves": 683.6,
+   "walking_hours_saved": 146.67835555555547,
+   "net_labour_hours": 89.7116888888888
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.25,
+   "budget": 10,
+   "retarget": false,
+   "metres_per_order": 324.23541559478406,
+   "moves": 1411.2,
+   "walking_hours_saved": 202.58062222222193,
+   "net_labour_hours": 84.98062222222194
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.25,
+   "budget": 10,
+   "retarget": true,
+   "metres_per_order": 319.36162512197285,
+   "moves": 1558.2,
+   "walking_hours_saved": 217.84235555555568,
+   "net_labour_hours": 87.99235555555569
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.25,
+   "budget": 20,
+   "retarget": false,
+   "metres_per_order": 319.59171116827827,
+   "moves": 2623.2,
+   "walking_hours_saved": 217.12186666666662,
+   "net_labour_hours": -1.4781333333333748
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.25,
+   "budget": 20,
+   "retarget": true,
+   "metres_per_order": 302.46100949170585,
+   "moves": 3115.2,
+   "walking_hours_saved": 270.76475555555544,
+   "net_labour_hours": 11.164755555555416
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.5,
+   "budget": 2,
+   "retarget": false,
+   "metres_per_order": 354.79608267541914,
+   "moves": 263.6,
+   "walking_hours_saved": 106.88328888888891,
+   "net_labour_hours": 84.91662222222224
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.5,
+   "budget": 2,
+   "retarget": true,
+   "metres_per_order": 351.59209438481327,
+   "moves": 312.0,
+   "walking_hours_saved": 116.91622222222216,
+   "net_labour_hours": 90.91622222222216
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.5,
+   "budget": 5,
+   "retarget": false,
+   "metres_per_order": 333.35351370531356,
+   "moves": 709.4,
+   "walking_hours_saved": 174.0283111111111,
+   "net_labour_hours": 114.91164444444442
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.5,
+   "budget": 5,
+   "retarget": true,
+   "metres_per_order": 333.1371808746563,
+   "moves": 696.0,
+   "walking_hours_saved": 174.70573333333317,
+   "net_labour_hours": 116.70573333333317
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.5,
+   "budget": 10,
+   "retarget": false,
+   "metres_per_order": 322.37399095183184,
+   "moves": 1334.2,
+   "walking_hours_saved": 208.40946666666665,
+   "net_labour_hours": 97.22613333333331
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.5,
+   "budget": 10,
+   "retarget": true,
+   "metres_per_order": 311.10546615807687,
+   "moves": 1555.6,
+   "walking_hours_saved": 243.69559999999979,
+   "net_labour_hours": 114.06226666666646
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.5,
+   "budget": 20,
+   "retarget": false,
+   "metres_per_order": 318.83527011443266,
+   "moves": 2157.6,
+   "walking_hours_saved": 219.49057777777784,
+   "net_labour_hours": 39.69057777777783
+  },
+  {
+   "rho": 0.05,
+   "theta": 0.5,
+   "budget": 20,
+   "retarget": true,
+   "metres_per_order": 293.69294420296285,
+   "moves": 3115.4,
+   "walking_hours_saved": 298.2209777777777,
+   "net_labour_hours": 38.60431111111103
+  },
+  {
+   "rho": 0.05,
+   "theta": 1.0,
+   "budget": 2,
+   "retarget": false,
+   "metres_per_order": 350.35446110174746,
+   "moves": 250.8,
+   "walking_hours_saved": 120.79173333333354,
+   "net_labour_hours": 99.89173333333355
+  },
+  {
+   "rho": 0.05,
+   "theta": 1.0,
+   "budget": 2,
+   "retarget": true,
+   "metres_per_order": 346.6773990951831,
+   "moves": 311.6,
+   "walking_hours_saved": 132.30604444444467,
+   "net_labour_hours": 106.339377777778
+  },
+  {
+   "rho": 0.05,
+   "theta": 1.0,
+   "budget": 5,
+   "retarget": false,
+   "metres_per_order": 328.47560720305154,
+   "moves": 699.8,
+   "walking_hours_saved": 189.30293333333324,
+   "net_labour_hours": 130.98626666666658
+  },
+  {
+   "rho": 0.05,
+   "theta": 1.0,
+   "budget": 5,
+   "retarget": true,
+   "metres_per_order": 326.2156231704072,
+   "moves": 695.2,
+   "walking_hours_saved": 196.37982222222217,
+   "net_labour_hours": 138.44648888888884
+  },
+  {
+   "rho": 0.05,
+   "theta": 1.0,
+   "budget": 10,
+   "retarget": false,
+   "metres_per_order": 321.92953073715955,
+   "moves": 1182.0,
+   "walking_hours_saved": 209.80124444444454,
+   "net_labour_hours": 111.30124444444454
+  },
+  {
+   "rho": 0.05,
+   "theta": 1.0,
+   "budget": 10,
+   "retarget": true,
+   "metres_per_order": 303.70240397409736,
+   "moves": 1553.8,
+   "walking_hours_saved": 266.87746666666686,
+   "net_labour_hours": 137.39413333333354
+  },
+  {
+   "rho": 0.05,
+   "theta": 1.0,
+   "budget": 20,
+   "retarget": false,
+   "metres_per_order": 320.15133504834563,
+   "moves": 1671.2,
+   "walking_hours_saved": 215.36946666666648,
+   "net_labour_hours": 76.1027999999998
+  },
+  {
+   "rho": 0.05,
+   "theta": 1.0,
+   "budget": 20,
+   "retarget": true,
+   "metres_per_order": 287.4243874744966,
+   "moves": 3111.0,
+   "walking_hours_saved": 317.8502666666666,
+   "net_labour_hours": 58.600266666666585
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.25,
+   "budget": 2,
+   "retarget": false,
+   "metres_per_order": 362.0944841657057,
+   "moves": 279.2,
+   "walking_hours_saved": 84.0291555555556,
+   "net_labour_hours": 60.76248888888894
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.25,
+   "budget": 2,
+   "retarget": true,
+   "metres_per_order": 360.52240219994684,
+   "moves": 310.6,
+   "walking_hours_saved": 88.95195555555536,
+   "net_labour_hours": 63.068622222222025
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.25,
+   "budget": 5,
+   "retarget": false,
+   "metres_per_order": 349.8679322274461,
+   "moves": 676.0,
+   "walking_hours_saved": 122.31524444444437,
+   "net_labour_hours": 65.98191111111103
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.25,
+   "budget": 5,
+   "retarget": true,
+   "metres_per_order": 350.04669564446027,
+   "moves": 662.2,
+   "walking_hours_saved": 121.75546666666658,
+   "net_labour_hours": 66.57213333333326
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.25,
+   "budget": 10,
+   "retarget": false,
+   "metres_per_order": 333.4441089328484,
+   "moves": 1439.6,
+   "walking_hours_saved": 173.74462222222226,
+   "net_labour_hours": 53.77795555555559
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.25,
+   "budget": 10,
+   "retarget": true,
+   "metres_per_order": 330.24310121529317,
+   "moves": 1554.8,
+   "walking_hours_saved": 183.7682222222223,
+   "net_labour_hours": 54.20155555555564
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.25,
+   "budget": 20,
+   "retarget": false,
+   "metres_per_order": 323.14781868180614,
+   "moves": 2773.8,
+   "walking_hours_saved": 205.9863111111111,
+   "net_labour_hours": -25.163688888888913
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.25,
+   "budget": 20,
+   "retarget": true,
+   "metres_per_order": 314.6985185842278,
+   "moves": 3117.0,
+   "walking_hours_saved": 232.44435555555552,
+   "net_labour_hours": -27.305644444444482
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.5,
+   "budget": 2,
+   "retarget": false,
+   "metres_per_order": 357.2922700257251,
+   "moves": 271.6,
+   "walking_hours_saved": 99.06675555555572,
+   "net_labour_hours": 76.43342222222239
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.5,
+   "budget": 2,
+   "retarget": true,
+   "metres_per_order": 357.12162512197284,
+   "moves": 309.8,
+   "walking_hours_saved": 99.60111111111118,
+   "net_labour_hours": 73.78444444444452
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.5,
+   "budget": 5,
+   "retarget": false,
+   "metres_per_order": 341.56807238534543,
+   "moves": 681.4,
+   "walking_hours_saved": 148.3053333333335,
+   "net_labour_hours": 91.52200000000016
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.5,
+   "budget": 5,
+   "retarget": true,
+   "metres_per_order": 340.7545462609776,
+   "moves": 674.2,
+   "walking_hours_saved": 150.85279999999995,
+   "net_labour_hours": 94.66946666666661
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.5,
+   "budget": 10,
+   "retarget": false,
+   "metres_per_order": 325.32187705136164,
+   "moves": 1390.6,
+   "walking_hours_saved": 199.17848888888895,
+   "net_labour_hours": 83.29515555555561
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.5,
+   "budget": 10,
+   "retarget": true,
+   "metres_per_order": 321.4795919453561,
+   "moves": 1556.2,
+   "walking_hours_saved": 211.2101777777779,
+   "net_labour_hours": 81.52684444444455
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.5,
+   "budget": 20,
+   "retarget": false,
+   "metres_per_order": 319.9600674177238,
+   "moves": 2387.8,
+   "walking_hours_saved": 215.96839999999983,
+   "net_labour_hours": 16.985066666666512
+  },
+  {
+   "rho": 0.1,
+   "theta": 0.5,
+   "budget": 20,
+   "retarget": true,
+   "metres_per_order": 305.4108258671161,
+   "moves": 3112.8,
+   "walking_hours_saved": 261.52773333333346,
+   "net_labour_hours": 2.127733333333481
+  },
+  {
+   "rho": 0.1,
+   "theta": 1.0,
+   "budget": 2,
+   "retarget": false,
+   "metres_per_order": 353.69751441497385,
+   "moves": 265.6,
+   "walking_hours_saved": 110.32333333333322,
+   "net_labour_hours": 88.18999999999988
+  },
+  {
+   "rho": 0.1,
+   "theta": 1.0,
+   "budget": 2,
+   "retarget": true,
+   "metres_per_order": 352.15234276590087,
+   "moves": 310.2,
+   "walking_hours_saved": 115.16186666666647,
+   "net_labour_hours": 89.31186666666648
+  },
+  {
+   "rho": 0.1,
+   "theta": 1.0,
+   "budget": 5,
+   "retarget": false,
+   "metres_per_order": 332.71770070078935,
+   "moves": 698.2,
+   "walking_hours_saved": 176.0192888888891,
+   "net_labour_hours": 117.83595555555576
+  },
+  {
+   "rho": 0.1,
+   "theta": 1.0,
+   "budget": 5,
+   "retarget": true,
+   "metres_per_order": 334.38909252195515,
+   "moves": 682.2,
+   "walking_hours_saved": 170.78551111111105,
+   "net_labour_hours": 113.93551111111105
+  },
+  {
+   "rho": 0.1,
+   "theta": 1.0,
+   "budget": 10,
+   "retarget": false,
+   "metres_per_order": 322.39059700168553,
+   "moves": 1266.6,
+   "walking_hours_saved": 208.35746666666645,
+   "net_labour_hours": 102.80746666666646
+  },
+  {
+   "rho": 0.1,
+   "theta": 1.0,
+   "budget": 10,
+   "retarget": true,
+   "metres_per_order": 312.6663354918832,
+   "moves": 1555.8,
+   "walking_hours_saved": 238.80791111111117,
+   "net_labour_hours": 109.15791111111116
+  },
+  {
+   "rho": 0.1,
+   "theta": 1.0,
+   "budget": 20,
+   "retarget": false,
+   "metres_per_order": 320.0583553623702,
+   "moves": 1852.4,
+   "walking_hours_saved": 215.6606222222224,
+   "net_labour_hours": 61.293955555555726
+  },
+  {
+   "rho": 0.1,
+   "theta": 1.0,
+   "budget": 20,
+   "retarget": true,
+   "metres_per_order": 295.4176882817351,
+   "moves": 3107.6,
+   "walking_hours_saved": 292.8201333333334,
+   "net_labour_hours": 33.85346666666675
+  }
+ ]
+}

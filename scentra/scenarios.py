@@ -1,6 +1,6 @@
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -8,10 +8,12 @@ import yaml
 
 from scentra import config, policies
 from scentra.constraints import Blockage, ConstraintSpec
+from scentra.gapcheck import gap_check
 from scentra.kpi import RunResult, net_labour_hours
 from scentra.layout import DEFAULT_WAREHOUSE
 from scentra.runner import RunSpec, run_specs
 from scentra.stress import add_extra_orders, add_surge, pick_slow_mover
+from scentra.tuning import Cell, cell_dict, choose, evaluate_grid
 from scentra.twin import DayRecord, ScanLoss, Twin
 from scentra.workload import Workload
 
@@ -37,6 +39,8 @@ class Context:
     jobs: int = 1
     progress: Callable[[str], None] = lambda message: None
     cache: dict = field(default_factory=dict)
+    params: config.PlannerParams = config.DEFAULT_PARAMS
+    round1_params: config.PlannerParams = config.DEFAULT_PARAMS
 
     def run(self, workload: Workload, specs: list[RunSpec]) -> list[RunResult]:
         if self.jobs <= 1:
@@ -53,6 +57,7 @@ class Context:
         constraints: ConstraintSpec | None = None,
         scan_loss: ScanLoss | None = None,
         key: str | None = None,
+        params: config.PlannerParams | None = None,
     ) -> dict[str, list[RunResult]]:
         """Mean-able runs per policy over all seeds, cached under key when given."""
         if key and key in self.cache:
@@ -62,6 +67,7 @@ class Context:
                 name,
                 name,
                 seed,
+                (params or self.params) if name == policies.SCENTRA else config.DEFAULT_PARAMS,
                 scan_loss=scan_loss or ScanLoss(),
                 constraints=constraints,
             )
@@ -322,10 +328,10 @@ def new_products(ctx: Context, spec: dict) -> dict:
     known[ctx.workload.first_seen] = True
     variants = {
         "static": (policies.STATIC, config.DEFAULT_PARAMS),
-        "scentra": (policies.SCENTRA, config.DEFAULT_PARAMS),
+        "scentra": (policies.SCENTRA, ctx.params),
         f"scentra scout {spec['scout']:g}": (
             policies.SCENTRA,
-            config.PlannerParams(scout=spec["scout"]),
+            replace(ctx.params, scout=spec["scout"]),
         ),
     }
     values = {}
@@ -400,7 +406,7 @@ def surge(ctx: Context, spec: dict) -> dict:
                 if rank_of_slot[twin.slot_of[sku]] < best_tenth:
                     found["day"] = index - first + 1
 
-        Twin(surged, policies.SCENTRA, seed).run(observe)
+        Twin(surged, policies.SCENTRA, seed, ctx.params).run(observe)
         days_needed.append(found["day"])
     reached = [d for d in days_needed if d is not None]
     worst = max(reached) if len(reached) == len(days_needed) else None
@@ -457,6 +463,137 @@ def constraints(ctx: Context, spec: dict) -> dict:
     )
 
 
+def validation_grid(ctx: Context, spec: dict) -> tuple[list[Cell], Workload]:
+    key = ("grid", spec["validate_from"], spec["validate_to"])
+    if key not in ctx.cache:
+        from scentra import data
+
+        validation = data.load_window_workload(spec["validate_from"], spec["validate_to"])
+        ctx.cache[key] = (evaluate_grid(validation, ctx.seeds, ctx.run), validation)
+    return ctx.cache[key]
+
+
+def window_text(spec: dict, validation: Workload) -> str:
+    return (
+        f"tuned on year 1 only: history {validation.history_dates[0]} to "
+        f"{validation.history_dates[-1]}, validation replay {validation.test_dates[0]} to "
+        f"{validation.test_dates[-1]} ({len(validation.test_order_ids):,} orders)"
+    )
+
+
+def move_cost(ctx: Context, spec: dict) -> dict:
+    grid, validation = validation_grid(ctx, spec)
+    values = {}
+    for minutes in spec["minutes_per_move"]:
+        chosen = choose(grid, minutes)
+        if chosen.net_hours(minutes) <= 0:
+            values[f"{minutes:g} min"] = {"recommendation": "stay static (K = 0)", "net": 0.0}
+            continue
+        runs = ctx.policies(
+            ctx.workload, (policies.STATIC, policies.SCENTRA), params=chosen.params()
+        )
+        values[f"{minutes:g} min"] = {
+            "recommendation": (
+                f"K = {chosen.budget}, rho = {chosen.rho:g}, theta = {chosen.theta:g}"
+                + (", re-target" if chosen.retarget else "")
+            ),
+            "validation_net": chosen.net_hours(minutes),
+            "net": net_hours(runs, policies.SCENTRA, minutes),
+            "metres_per_order": walk(runs[policies.SCENTRA]),
+            "moves": mean(r.moves for r in runs[policies.SCENTRA]),
+        }
+    return record(
+        spec,
+        input=f"{describe_input(ctx.workload)}; settings {window_text(spec, validation)}",
+        baseline="Static ABC layout on the same test-year orders (net labour 0 by definition)",
+        result="; ".join(
+            f"{cost}: {v['recommendation']}, net {v['net']:+,.0f} h" for cost, v in values.items()
+        ),
+        metric="Net labour hours on the test year = walking hours saved - moves x minutes per "
+        "move; pass if at least zero at every move cost",
+        limits=LIMITS_TEXT,
+        passed=all(v["net"] >= 0 for v in values.values()),
+        values=values,
+    )
+
+
+def out_of_sample(ctx: Context, spec: dict) -> dict:
+    grid, validation = validation_grid(ctx, spec)
+    minutes = ctx.minutes_per_move
+    chosen = choose(grid, minutes)
+    tuned = ctx.policies(ctx.workload, (policies.STATIC, policies.SCENTRA), params=chosen.params())
+    round1 = ctx.policies(
+        ctx.workload, (policies.STATIC, policies.SCENTRA), params=ctx.round1_params
+    )
+    tuned_net = net_hours(tuned, policies.SCENTRA, minutes)
+    values = {
+        "chosen": cell_dict(chosen, minutes),
+        "out_of_sample": {
+            "metres_per_order": walk(tuned[policies.SCENTRA]),
+            "walking_reduction_pct": reduction_pct(tuned),
+            "moves": mean(r.moves for r in tuned[policies.SCENTRA]),
+            "net_labour_hours": tuned_net,
+        },
+        "round1_in_sample": policy_table(round1, minutes)[policies.SCENTRA],
+    }
+    oos, ins = values["out_of_sample"], values["round1_in_sample"]
+    return record(
+        spec,
+        input=f"{describe_input(ctx.workload)}; settings {window_text(spec, validation)}",
+        baseline=(
+            "Round 1 settings (rho 0.02, theta 0.5, K 10), which were picked by sweeping the test "
+            "year itself (in-sample), and the static layout"
+        ),
+        result=(
+            f"Tuned on year 1: K = {chosen.budget}, rho = {chosen.rho:g}, theta = {chosen.theta:g}"
+            + (", re-target" if chosen.retarget else "")
+            + f". On the test year: {oos['metres_per_order']:.1f} m per order "
+            f"({oos['walking_reduction_pct']:.1f}% below static), {oos['moves']:,.0f} moves, net "
+            f"{oos['net_labour_hours']:+,.0f} h, vs Round 1 in-sample "
+            f"{ins['metres_per_order']:.1f} m, net {ins['net_labour_hours']:+,.0f} h"
+        ),
+        metric=f"Walking per order and net labour hours at {minutes:g} min per move, test year run "
+        "once with settings frozen from year 1; pass if net labour stays above zero and the "
+        "settings used by every other scenario are exactly these",
+        limits=LIMITS_TEXT + " The grid covers 96 settings; finer grids may tune differently.",
+        passed=tuned_net > 0 and chosen.params() == ctx.params,
+        values=values,
+    )
+
+
+def gap(ctx: Context, spec: dict) -> dict:
+    found = gap_check(ctx.workload, spec["date"], spec["products"], spec["budget"])
+    main = found["runs"]["theta=0.5"]
+    no_threshold = found["runs"]["theta=0"]
+    by_night = main["gap_pct_by_night"]
+
+    def at(night: int) -> float:
+        return by_night[min(night, len(by_night) - 1)]
+
+    return record(
+        spec,
+        input=(
+            f"{spec['products']} real products and their slots on {spec['date']} (Scentra, seed "
+            "1), trails frozen, budget "
+            f"{spec['budget']} moves per night"
+        ),
+        baseline="Exact optimum of sum(trail x dispatch cost) from the Hungarian algorithm "
+        "(scipy linear_sum_assignment)",
+        result=(
+            f"Gap to optimum: start {found['start_gap_pct']:.1f}%, after 1 night {at(1):.1f}%, "
+            f"5 nights {at(5):.1f}%, 10 nights {at(10):.1f}%, settles at "
+            f"{main['final_gap_pct']:.1f}% after {main['nights_until_no_moves']} nights "
+            f"(theta 0.5); without the threshold it settles at "
+            f"{no_threshold['final_gap_pct']:.1f}%"
+        ),
+        metric="Percentage above the optimum; reported, no pass mark",
+        limits="The sub-problem freezes trails and ignores routing, so it measures the planner "
+        "alone. The threshold deliberately leaves near-ties in place to avoid churn.",
+        passed=None,
+        values=found,
+    )
+
+
 KINDS: dict[str, Callable[[Context, dict], dict]] = {
     "full_year": full_year,
     "peak": peak,
@@ -466,7 +603,14 @@ KINDS: dict[str, Callable[[Context, dict], dict]] = {
     "new_products": new_products,
     "surge": surge,
     "constraints": constraints,
+    "move_cost": move_cost,
+    "out_of_sample": out_of_sample,
+    "gap": gap,
 }
+
+
+def verdict(passed: bool | None) -> str:
+    return "INFO" if passed is None else ("PASS" if passed else "FAIL")
 
 
 def load_scenarios(path: Path = SCENARIOS_FILE) -> dict:
@@ -484,18 +628,27 @@ def run_scenarios(
     """Run the scenarios in the YAML file (or the ids in only) and return their records."""
     plan = load_scenarios(path)
     kinds = {**KINDS, **(extra_kinds or {})}
-    ctx = Context(workload, plan["seeds"], plan["minutes_per_move"], jobs, progress)
+    ctx = Context(
+        workload,
+        plan["seeds"],
+        plan["minutes_per_move"],
+        jobs,
+        progress,
+        params=config.PlannerParams(**plan["planner"]),
+        round1_params=config.PlannerParams(**plan["round1_planner"]),
+    )
     records = []
     for spec in plan["scenarios"]:
         if only and spec["id"] not in only:
             continue
         progress(f"{spec['id']} {spec['title']} ...")
         result = kinds[spec["kind"]](ctx, spec)
-        progress(f"{spec['id']} {'PASS' if result['passed'] else 'FAIL'}: {result['result']}")
+        progress(f"{spec['id']} {verdict(result['passed'])}: {result['result']}")
         records.append(result)
     return {
         "seeds": plan["seeds"],
         "minutes_per_move": plan["minutes_per_move"],
+        "planner": plan["planner"],
         "walking_speed_mps": config.WALKING_SPEED_MPS,
         "scenarios": records,
     }

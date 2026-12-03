@@ -118,3 +118,17 @@ def load_workload(directory: Path = config.DATA_PROCESSED, rebuild: bool = False
     workload = build_workload(load_processed(directory))
     workload.save(cached)
     return workload
+
+
+def load_window_workload(
+    split_date: str, end_date: str, directory: Path = config.DATA_PROCESSED
+) -> Workload:
+    """Workload with history before split_date and a replay from split_date to end_date
+    (exclusive), cached next to the main workload."""
+    cached = directory / f"workload_{split_date}_{end_date}.npz"
+    source = processed_path(directory)
+    if cached.exists() and cached.stat().st_mtime >= source.stat().st_mtime:
+        return Workload.load(cached)
+    workload = build_workload(load_processed(directory), split_date, end_date)
+    workload.save(cached)
+    return workload
