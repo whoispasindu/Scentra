@@ -125,7 +125,7 @@ The data pipeline, a faithful port of `sim.py`, and the golden numbers (seed 1 t
   - **X3 pass rule.** I first set it as "Scentra within 2% after reopening", then replaced it before the final run with "no picks from blocked slots, and Scentra below static during and after". Scentra keeps its hottest products where the blockage hits, so its relative penalty is larger than static's, and the report states this as a limitation.
   - **Evacuation rule.** Products in a blocked area move busiest first, and each may bump a product with under a quarter of its recent demand. The same rule applies to every policy.
 
-### Phase 3: Hosted app (Sun 6 – Thu 10 Dec)
+### Phase 3: Hosted app (Sun 6 – Thu 10 Dec) ✅ built 3 Dec, deployment pending
 
 - **Design first (6 Dec):** add *Run* and *Tests* artboards to the existing canvas and get your OK.
 - `scentra export-viewer` writes the precomputed year, as in the earlier data contract, plus `scenarios.json` and the what-if grid.
@@ -155,6 +155,11 @@ The data pipeline, a faithful port of `sim.py`, and the golden numbers (seed 1 t
 - "Simulated" labels and an assumptions drawer on every screen.
 - Deploy as a static site (GitHub Pages, Netlify or Cloudflare Pages). Test it on a clean browser and a phone.
 - **Exit:** a public URL works with no install. The Run tab reproduces the CLI numbers for the same inputs, and a vitest check covers the browser maths.
+- **Result:**
+  - All six tabs are built from the approved designs.
+  - The Run tab runs the Python engine through Pyodide 314.0.8 in a web worker. On the sample (522,432 raw rows, 12 months) the full run takes about 30 s in the browser, and its numbers match native Python exactly (static 385.9 m, quarterly 339.4 m, Scentra 299.0 m, 1,482 moves, +94 h).
+  - CI gains a viewer job (eslint, prettier, vitest, build).
+  - Still to do: hosting, an optional current-locations upload, and the in-browser auto-tune.
 
 ### Phase 4: Technical report (Thu 10 – Sat 12 Dec)
 
