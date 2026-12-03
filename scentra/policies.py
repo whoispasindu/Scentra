@@ -1,7 +1,8 @@
 import numpy as np
 
 from scentra import config
-from scentra.layout import DEFAULT_WAREHOUSE, Warehouse, full_assign
+from scentra.constraints import Constraints, assign, constrained_random_layout
+from scentra.layout import DEFAULT_WAREHOUSE, Warehouse
 
 RANDOM = "random"
 STATIC = "static"
@@ -24,16 +25,19 @@ def initial_layout(
     reserve_fraction: float,
     rng: np.random.Generator,
     warehouse: Warehouse = DEFAULT_WAREHOUSE,
+    constraints: Constraints | None = None,
 ) -> np.ndarray:
     """Slot assignment at the start of the test period for the given policy."""
     if policy == RANDOM:
         permutation = rng.permutation(warehouse.n_slots)
+        if constraints is not None:
+            return constrained_random_layout(first_seen, n_skus, permutation, constraints)
         slot_of = np.full(n_skus, -1)
         placed = min(len(first_seen), warehouse.n_slots)
         slot_of[first_seen[:placed]] = permutation[:placed]
         return slot_of
     ranked = rank_by_count(first_seen, history_counts)
-    return full_assign(ranked, n_skus, reserve_fraction, warehouse)
+    return assign(ranked, n_skus, reserve_fraction, warehouse, constraints)
 
 
 def reslot_due(

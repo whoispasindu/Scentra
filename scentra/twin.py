@@ -4,11 +4,29 @@ from dataclasses import dataclass
 import numpy as np
 
 from scentra import config, pheromone, policies
+from scentra.constraints import Blockage, Constraints, ConstraintSpec, assign
 from scentra.kpi import RunResult
-from scentra.layout import DEFAULT_WAREHOUSE, Warehouse, full_assign, occupancy
+from scentra.layout import DEFAULT_WAREHOUSE, Warehouse, occupancy
 from scentra.planner import Move, heal
 from scentra.routing import route_distances
 from scentra.workload import PickDay, Workload
+
+EVACUATION_DEMAND_DAYS = 30
+
+
+@dataclass(frozen=True)
+class ScanLoss:
+    """Pick lines missing from the pheromone input (never from routing).
+
+    With aisles=None a share `rate` of all lines is lost; otherwise only lines for products
+    located in those aisles are lost, at that rate.
+    """
+
+    rate: float = 0.0
+    aisles: tuple[int, ...] | None = None
+
+
+NO_SCAN_LOSS = ScanLoss()
 
 
 @dataclass(frozen=True)
@@ -20,6 +38,7 @@ class DayRecord:
     slot_of_at_pick: np.ndarray
     placements: list[tuple[int, int]]
     reslot_moves: int
+    emergency_moves: int
     moves: list[Move]
 
     @property
@@ -39,8 +58,9 @@ class Twin:
         policy: str,
         seed: int,
         params: config.PlannerParams = config.DEFAULT_PARAMS,
-        scan_drop: float = 0.0,
+        scan_loss: ScanLoss = NO_SCAN_LOSS,
         warehouse: Warehouse = DEFAULT_WAREHOUSE,
+        constraints: ConstraintSpec | None = None,
     ) -> None:
         if workload.n_skus > warehouse.n_slots:
             raise ValueError(
@@ -51,8 +71,17 @@ class Twin:
         self.policy = policy
         self.seed = seed
         self.params = params
-        self.scan_drop = scan_drop
+        self.scan_loss = scan_loss
         self.warehouse = warehouse
+        self.constraints: Constraints | None = (
+            constraints.build(warehouse, workload.n_skus) if constraints else None
+        )
+        self.block_first_days: dict[Blockage, int] = {}
+        if self.constraints is not None:
+            self.block_first_days = {
+                b: int(np.searchsorted(workload.test_dates, b.start))
+                for b in self.constraints.blockages
+            }
         self.rng = np.random.default_rng(seed)
         self.reserve_fraction = workload.reserve_fraction(warehouse.n_slots)
         self.slot_of = policies.initial_layout(
@@ -63,6 +92,7 @@ class Twin:
             self.reserve_fraction,
             self.rng,
             warehouse,
+            self.constraints,
         )
         self.trail = np.zeros(workload.n_skus)
         if policy == policies.SCENTRA:
@@ -70,6 +100,9 @@ class Twin:
                 workload.history_daily_counts, params.rho, workload.n_skus
             )
         self.moves = 0
+        self.emergency_moves = 0
+        self.violations = 0
+        self.blocked_picks = 0
         self.recent_counts: list[np.ndarray] = []
         self.last_reslot_month: str | None = None
 
@@ -79,19 +112,26 @@ class Twin:
         for sku in np.unique(skus):
             if self.slot_of[sku] >= 0:
                 continue
-            free = np.nonzero(occupant < 0)[0]
+            free_mask = occupant < 0
+            if self.constraints is not None:
+                free_mask &= self.constraints.allowed(self.constraints.sku_class[sku])
+            free = np.nonzero(free_mask)[0]
+            if len(free) == 0:
+                raise ValueError("no free slot left for a new product: enlarge the warehouse")
             slot = int(self.rng.choice(free))
             self.slot_of[sku] = slot
             occupant[slot] = sku
             placements.append((int(sku), slot))
+            if self.policy == policies.SCENTRA and self.params.scout > 0:
+                self.trail[sku] += self.params.scout
         return placements
 
     def reslot(self, counts: np.ndarray) -> int:
         previous = self.slot_of.copy()
         placed = np.nonzero(self.slot_of >= 0)[0]
         ranked = policies.rank_by_count(placed, counts)
-        self.slot_of = full_assign(
-            ranked, self.workload.n_skus, self.reserve_fraction, self.warehouse
+        self.slot_of = assign(
+            ranked, self.workload.n_skus, self.reserve_fraction, self.warehouse, self.constraints
         )
         changed = int(((previous != self.slot_of) & (previous >= 0)).sum())
         self.moves += changed
@@ -112,14 +152,53 @@ class Twin:
         self.last_reslot_month = day.month_key
         return self.reslot(counts)
 
-    def observe_and_heal(self, day: PickDay) -> list[Move]:
+    def evacuate_blocked(self) -> int:
+        """Move every product out of blocked slots, busiest first, into the best free slot."""
+        assert self.constraints is not None
+        geometry = self.warehouse.geometry
+        stranded = np.nonzero(
+            (self.slot_of >= 0) & self.constraints.blocked[np.maximum(self.slot_of, 0)]
+        )[0]
+        if len(stranded) == 0:
+            return 0
+        recent = self.recent_counts[-EVACUATION_DEMAND_DAYS:]
+        demand = np.sum(recent, axis=0) if recent else np.zeros(self.workload.n_skus)
+        occupant = occupancy(self.slot_of, self.warehouse.n_slots)
+        moved = 0
+        for sku in stranded[np.argsort(-demand[stranded], kind="stable")]:
+            allowed = self.constraints.allowed(self.constraints.sku_class[sku])
+            free = geometry.order[(occupant < 0)[geometry.order] & allowed[geometry.order]]
+            if len(free) == 0:
+                raise ValueError("not enough free slots to empty the blocked area")
+            occupant[self.slot_of[sku]] = -1
+            self.slot_of[sku] = free[0]
+            occupant[free[0]] = sku
+            moved += 1
+        self.moves += moved
+        self.emergency_moves += moved
+        return moved
+
+    def observed_lines(self, day: PickDay) -> np.ndarray:
         observed = day.row_skus
-        if self.scan_drop > 0:
-            observed = observed[self.rng.random(len(observed)) >= self.scan_drop]
-        counts = np.bincount(observed, minlength=self.workload.n_skus)
+        loss = self.scan_loss
+        if loss.rate <= 0:
+            return observed
+        draws = self.rng.random(len(observed))
+        if loss.aisles is None:
+            return observed[draws >= loss.rate]
+        in_zone = np.isin(self.warehouse.geometry.aisle[self.slot_of[observed]], loss.aisles)
+        return observed[~(in_zone & (draws < loss.rate))]
+
+    def observe_and_heal(self, day: PickDay) -> list[Move]:
+        counts = np.bincount(self.observed_lines(day), minlength=self.workload.n_skus)
         self.trail = pheromone.update_trail(self.trail, self.params.rho, counts)
         moves = heal(
-            self.slot_of, self.trail, self.params.budget, self.params.theta, self.warehouse
+            self.slot_of,
+            self.trail,
+            self.params.budget,
+            self.params.theta,
+            self.warehouse,
+            self.constraints,
         )
         self.moves += sum(move.cost for move in moves)
         return moves
@@ -127,14 +206,25 @@ class Twin:
     def route_day(self, day: PickDay) -> np.ndarray:
         return route_distances(self.slot_of[day.route_skus], day.order_starts, self.warehouse)
 
+    def check_constraints(self, day: PickDay) -> None:
+        if self.constraints is None:
+            return
+        self.violations += self.constraints.violations(self.slot_of)
+        self.blocked_picks += int(self.constraints.blocked[self.slot_of[day.row_skus]].sum())
+
     def run(self, observer: DayObserver | None = None) -> RunResult:
         """Replay every test day; observer, if given, receives a DayRecord after each night."""
         total_metres, orders, lines = 0.0, 0, 0
         monthly_metres: dict[str, float] = {}
         monthly_orders: dict[str, int] = {}
-        for day in self.workload.days:
+        for index, day in enumerate(self.workload.days):
+            emergency = 0
+            if self.constraints is not None and self.constraints.blockages:
+                if self.constraints.update_blocks(index, self.block_first_days):
+                    emergency = self.evacuate_blocked()
             reslot_moves = self.scheduled_reslot(day)
             placements = self.place_new_skus(day.row_skus)
+            self.check_constraints(day)
             order_metres = self.route_day(day)
             slot_of_at_pick = self.slot_of.copy() if observer else self.slot_of
             metres = float(order_metres.sum())
@@ -149,7 +239,15 @@ class Twin:
             if observer:
                 observer(
                     self,
-                    DayRecord(day, order_metres, slot_of_at_pick, placements, reslot_moves, moves),
+                    DayRecord(
+                        day,
+                        order_metres,
+                        slot_of_at_pick,
+                        placements,
+                        reslot_moves,
+                        emergency,
+                        moves,
+                    ),
                 )
         return RunResult(
             policy=self.policy,
@@ -157,12 +255,15 @@ class Twin:
             rho=self.params.rho,
             theta=self.params.theta,
             budget=self.params.budget,
-            scan_drop=self.scan_drop,
+            scan_drop=self.scan_loss.rate,
             total_metres=total_metres,
             orders=orders,
             lines=lines,
             moves=self.moves,
             days=len(self.workload.days),
+            violations=self.violations,
+            emergency_moves=self.emergency_moves,
+            blocked_picks=self.blocked_picks,
             monthly_metres=monthly_metres,
             monthly_orders=monthly_orders,
         )
@@ -173,9 +274,10 @@ def simulate(
     policy: str,
     seed: int,
     params: config.PlannerParams = config.DEFAULT_PARAMS,
-    scan_drop: float = 0.0,
+    scan_loss: ScanLoss = NO_SCAN_LOSS,
     warehouse: Warehouse = DEFAULT_WAREHOUSE,
     observer: DayObserver | None = None,
+    constraints: ConstraintSpec | None = None,
 ) -> RunResult:
     """Replay the test period under one policy and return its KPIs."""
-    return Twin(workload, policy, seed, params, scan_drop, warehouse).run(observer)
+    return Twin(workload, policy, seed, params, scan_loss, warehouse, constraints).run(observer)

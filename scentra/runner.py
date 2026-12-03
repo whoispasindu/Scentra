@@ -6,9 +6,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from scentra import config
+from scentra.constraints import ConstraintSpec
 from scentra.kpi import RunResult
 from scentra.layout import DEFAULT_WAREHOUSE, Warehouse
-from scentra.twin import simulate
+from scentra.twin import NO_SCAN_LOSS, ScanLoss, simulate
 from scentra.workload import Workload
 
 
@@ -20,8 +21,9 @@ class RunSpec:
     policy: str
     seed: int
     params: config.PlannerParams = config.DEFAULT_PARAMS
-    scan_drop: float = 0.0
+    scan_loss: ScanLoss = NO_SCAN_LOSS
     warehouse: Warehouse = field(default=DEFAULT_WAREHOUSE)
+    constraints: ConstraintSpec | None = None
 
 
 _worker_workload: Workload | None = None
@@ -39,7 +41,15 @@ def _run_in_worker(spec: RunSpec) -> tuple[RunSpec, RunResult, float]:
 
 def _execute(workload: Workload, spec: RunSpec) -> tuple[RunSpec, RunResult, float]:
     started = time.perf_counter()
-    result = simulate(workload, spec.policy, spec.seed, spec.params, spec.scan_drop, spec.warehouse)
+    result = simulate(
+        workload,
+        spec.policy,
+        spec.seed,
+        spec.params,
+        spec.scan_loss,
+        spec.warehouse,
+        constraints=spec.constraints,
+    )
     return spec, result, time.perf_counter() - started
 
 

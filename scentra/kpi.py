@@ -18,6 +18,9 @@ class RunResult:
     lines: int
     moves: int
     days: int
+    violations: int = 0
+    emergency_moves: int = 0
+    blocked_picks: int = 0
     monthly_metres: dict[str, float] = field(default_factory=dict)
     monthly_orders: dict[str, int] = field(default_factory=dict)
 
