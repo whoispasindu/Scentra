@@ -1,15 +1,18 @@
 import csv
 import io
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
 
 from scentra import config, policies
+from scentra.constraints import Blockage, ConstraintSpec
 from scentra.kpi import RunResult, net_labour_hours, walking_hours_saved
 from scentra.layout import Warehouse
 from scentra.orders import CheckReport
-from scentra.twin import DayRecord, Twin
+from scentra.stress import add_extra_orders
+from scentra.twin import DayRecord, ScanLoss, Twin
 from scentra.workload import Workload, build_workload
 
 COMPARED_POLICIES = (policies.STATIC, policies.QUARTERLY, policies.SCENTRA)
@@ -119,6 +122,37 @@ def describe_moves(
     return rows
 
 
+@dataclass(frozen=True)
+class StressOptions:
+    """Optional synthetic stresses for a custom run; every one is labelled in the output."""
+
+    extra_orders: float = 0.0
+    scan_loss: float = 0.0
+    block_days: int = 0
+
+    def notes(self) -> list[str]:
+        notes = []
+        if self.extra_orders:
+            notes.append(f"+{self.extra_orders:.0%} orders re-sampled from your real orders")
+        if self.scan_loss:
+            notes.append(f"{self.scan_loss:.0%} of scan records dropped from the trail input")
+        if self.block_days:
+            notes.append(
+                f"the 10 bays nearest dispatch in the best aisle closed for {self.block_days} "
+                "picking days from the middle of the test period"
+            )
+        return notes
+
+
+Progress = Callable[[str, int, int], None]
+
+
+def blockage_for(workload: Workload, warehouse: Warehouse, picking_days: int) -> Blockage:
+    best_aisle = int(warehouse.geometry.aisle[warehouse.geometry.order[0]])
+    start = str(workload.test_dates[len(workload.test_dates) // 2])
+    return Blockage(best_aisle, 0, min(9, warehouse.bays - 1), start, picking_days)
+
+
 def run_custom(
     lines: pd.DataFrame,
     warehouse: Warehouse,
@@ -127,6 +161,8 @@ def run_custom(
     seed: int = 1,
     minutes_per_move: float = config.MINUTES_PER_MOVE,
     report: CheckReport | None = None,
+    stress: StressOptions = StressOptions(),
+    progress: Progress | None = None,
 ) -> CustomRun:
     """Learn from lines before split_date, replay the rest under each compared policy."""
     split = split_date or default_split(lines)
@@ -135,17 +171,43 @@ def run_custom(
         raise ValueError(f"no orders before the split date {split}")
     if len(workload.test_dates) == 0:
         raise ValueError(f"no orders on or after the split date {split}")
-    warnings = list(report.warnings) if report else []
+    if stress.extra_orders:
+        workload = add_extra_orders(workload, stress.extra_orders, seed=0)
+    constraint = (
+        ConstraintSpec(
+            cold_share=0.0,
+            heavy_share=0.0,
+            blockages=(blockage_for(workload, warehouse, stress.block_days),),
+        )
+        if stress.block_days
+        else None
+    )
+    scan_loss = ScanLoss(rate=stress.scan_loss) if stress.scan_loss else ScanLoss()
+    warnings = (list(report.warnings) if report else []) + stress.notes()
     results: dict[str, RunResult] = {}
     last: dict[str, object] = {}
-
-    def keep_last(twin: Twin, record: DayRecord) -> None:
-        last["record"], last["trail"] = record, twin.trail.copy()
+    n_days = len(workload.test_dates)
 
     for policy in COMPARED_POLICIES:
-        twin = Twin(workload, policy, seed, params, warehouse=warehouse)
-        observer = keep_last if policy == policies.SCENTRA else None
-        results[policy] = twin.run(observer)
+        counter = {"day": 0}
+
+        def observe(twin: Twin, record: DayRecord, policy: str = policy, counter=counter) -> None:
+            counter["day"] += 1
+            if policy == policies.SCENTRA:
+                last["record"], last["trail"] = record, twin.trail.copy()
+            if progress and (counter["day"] % 10 == 0 or counter["day"] == n_days):
+                progress(policy, counter["day"], n_days)
+
+        twin = Twin(
+            workload,
+            policy,
+            seed,
+            params,
+            scan_loss if policy == policies.SCENTRA else ScanLoss(),
+            warehouse,
+            constraint,
+        )
+        results[policy] = twin.run(observe)
     record = last.get("record")
     tonight = (
         describe_moves(workload, warehouse, record, last["trail"])

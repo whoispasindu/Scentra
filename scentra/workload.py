@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from functools import cached_property
@@ -142,6 +143,12 @@ class Workload:
         return cls(**values, quarterly_after=quarterly_after, meta=meta)
 
 
+def tidy_name(name: str) -> str:
+    """Title-case a product description without capitalising after apostrophes."""
+    words = " ".join(name.split()).title()
+    return re.sub(r"'([A-Z])", lambda m: "'" + m.group(1).lower(), words)
+
+
 def first_appearance(skus: np.ndarray) -> np.ndarray:
     """Distinct values in order of first appearance."""
     _, first_index = np.unique(skus, return_index=True)
@@ -167,9 +174,9 @@ def build_workload(
     if "Description" in lines.columns:
         described = pd.DataFrame({"sku": sku, "name": lines["Description"]}).dropna()
         first_names = described.drop_duplicates("sku")
-        names[first_names["sku"].to_numpy()] = (
-            first_names["name"].astype(str).str.strip().str.title().to_numpy()
-        )
+        names[first_names["sku"].to_numpy()] = [
+            tidy_name(name) for name in first_names["name"].astype(str)
+        ]
 
     in_history = day < split_date
     in_test = ~in_history if test_end is None else (~in_history) & (day < test_end)

@@ -1,0 +1,474 @@
+{
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "minutes_per_move": 5,
+ "planner": {
+  "rho": 0.05,
+  "theta": 1.0,
+  "budget": 10,
+  "retarget": true
+ },
+ "walking_speed_mps": 1.0,
+ "scenarios": [
+  {
+   "id": "N1",
+   "type": "normal",
+   "title": "Full test year, real orders",
+   "synthetic": false,
+   "input": "19,773 orders, 517,254 order lines, 305 picking days (2010-12-01 to 2011-12-09), UCI Online Retail II",
+   "baseline": "Static ABC layout set once from the history period (simple heuristic) and a quarterly full re-slot (common practice), on the same orders and the same S-shape routing",
+   "result": "Scentra 308.9 m per order vs static 408.2 m (24.3% less) and quarterly 347.8 m, with 3,040 moves vs 21,065",
+   "metric": "Walking per order (S-shape, mean of 5 seeds); pass if at least 15% below static",
+   "limits": "Simulated on real orders, not measured in a warehouse. Layout, 1.0 m/s walking speed and minutes per move are assumptions. No congestion, replenishment, slot sizes or batching.",
+   "passed": true,
+   "values": {
+    "static": {
+     "metres_per_order": 408.21875891367023,
+     "walking_reduction_pct": 0.0,
+     "moves": 0.0,
+     "net_labour_hours": 0.0
+    },
+    "quarterly": {
+     "metres_per_order": 347.77819855358325,
+     "walking_reduction_pct": 14.805924284549821,
+     "moves": 21065.0,
+     "net_labour_hours": -1423.4468888888891
+    },
+    "scentra": {
+     "metres_per_order": 308.85957618975374,
+     "walking_reduction_pct": 24.33969055913202,
+     "moves": 3040.4,
+     "net_labour_hours": 292.36364444444445
+    }
+   }
+  },
+  {
+   "id": "N2",
+   "type": "normal",
+   "title": "Christmas peak, Sep to Nov 2011",
+   "synthetic": false,
+   "input": "Orders in 2011-09, 2011-10, 2011-11 from the full-year replay (real orders)",
+   "baseline": "Static ABC layout set once from the history period (simple heuristic) and a quarterly full re-slot (common practice), on the same orders and the same S-shape routing",
+   "result": "Peak walking: Scentra 332.2 m vs static 456.6 m (27.2% less), quarterly 384.7 m",
+   "metric": "Walking per order over the peak months; pass if 20% or more below static",
+   "limits": "Simulated on real orders, not measured in a warehouse. Layout, 1.0 m/s walking speed and minutes per move are assumptions. No congestion, replenishment, slot sizes or batching.",
+   "passed": true,
+   "values": {
+    "metres_per_order": {
+     "static": 456.56912686340127,
+     "quarterly": 384.68923638576206,
+     "scentra": 332.20293276543964
+    },
+    "walking_reduction_pct": 27.239291222415517
+   }
+  },
+  {
+   "id": "X1",
+   "type": "stress",
+   "title": "30% more orders",
+   "synthetic": true,
+   "input": "25,711 orders, 679,012 order lines, 305 picking days (2010-12-01 to 2011-12-09), UCI Online Retail II; each day gets 30% extra orders copied at random (fixed seed) from that day's real orders, labelled synthetic",
+   "baseline": "Static ABC layout set once from the history period (simple heuristic) and a quarterly full re-slot (common practice), on the same orders and the same S-shape routing",
+   "result": "Scentra 311.8 m vs static 409.6 m (23.9% less), quarterly 351.8 m; net labour +445 h",
+   "metric": "Walking per order and net labour hours at 5 min per move; pass if at least 15% below static, below quarterly, and net hours above zero",
+   "limits": "Simulated on real orders, not measured in a warehouse. Layout, 1.0 m/s walking speed and minutes per move are assumptions. No congestion, replenishment, slot sizes or batching. Extra orders repeat real baskets, so the product mix is unchanged.",
+   "passed": true,
+   "values": {
+    "static": {
+     "metres_per_order": 409.57451985531486,
+     "walking_reduction_pct": 0.0,
+     "moves": 0.0,
+     "net_labour_hours": 0.0
+    },
+    "quarterly": {
+     "metres_per_order": 351.7522772354245,
+     "walking_reduction_pct": 14.117636673374234,
+     "moves": 21070.0,
+     "net_labour_hours": -1342.8700888888886
+    },
+    "scentra": {
+     "metres_per_order": 311.76955855470425,
+     "walking_reduction_pct": 23.879649870592758,
+     "moves": 3041.4,
+     "net_labour_hours": 445.06759999999997
+    }
+   }
+  },
+  {
+   "id": "X2",
+   "type": "exception",
+   "title": "Bad scan data (missing scans)",
+   "synthetic": true,
+   "input": "19,773 orders, 517,254 order lines, 305 picking days (2010-12-01 to 2011-12-09), UCI Online Retail II; scan records removed from the pheromone input only (routing still uses every line): random 10%, random 20%, random 30%, biased 50% in aisles 1-5",
+   "baseline": "Scentra with clean scans 308.9 m per order (static 408.2 m)",
+   "result": "random 10%: 309.6 m (+0.25%), random 20%: 310.7 m (+0.61%), random 30%: 312.1 m (+1.06%), biased 50% in aisles 1-5: 310.1 m (+0.41%)",
+   "metric": "Walking per order vs clean data; pass if every case degrades by at most 2%",
+   "limits": "Simulated on real orders, not measured in a warehouse. Layout, 1.0 m/s walking speed and minutes per move are assumptions. No congestion, replenishment, slot sizes or batching. Lost scans are drawn at random with a fixed seed.",
+   "passed": true,
+   "values": {
+    "clean_metres_per_order": 308.85957618975374,
+    "static_metres_per_order": 408.21875891367023,
+    "random 10%": {
+     "metres_per_order": 309.63432964143016,
+     "degradation_pct": 0.25084326710349547
+    },
+    "random 20%": {
+     "metres_per_order": 310.7491751378141,
+     "degradation_pct": 0.6117987246409662
+    },
+    "random 30%": {
+     "metres_per_order": 312.14574621959235,
+     "degradation_pct": 1.0639689629761362
+    },
+    "biased 50% in aisles 1-5": {
+     "metres_per_order": 310.11185353765234,
+     "degradation_pct": 0.4054520061664624
+    }
+   }
+  },
+  {
+   "id": "X3",
+   "type": "exception",
+   "title": "Blocked aisle section near dispatch",
+   "synthetic": true,
+   "input": "19,773 orders, 517,254 order lines, 305 picking days (2010-12-01 to 2011-12-09), UCI Online Retail II; aisle A10 bays 1-10 (80 slots next to dispatch) closed for 14 picking days from 2011-11-01, labelled synthetic; products inside are moved out busiest-first",
+   "baseline": "Same policies on the same orders without the blockage",
+   "result": "During: static +0.1%, quarterly -0.1%, scentra +4.3%. 30 picking days after reopening: static -0.2%, quarterly +0.0%, scentra +1.4%. Walking during the blockage: static 459 m, quarterly 400 m, scentra 336 m. Picks from the blocked slots: 0",
+   "metric": "Walking per order vs the same policy without the blockage, during the blockage and after it reopens; pass if no product is ever picked from the blocked slots and Scentra still walks less than static in both windows",
+   "limits": "Simulated on real orders, not measured in a warehouse. Layout, 1.0 m/s walking speed and minutes per move are assumptions. No congestion, replenishment, slot sizes or batching. Emptying the blocked area counts one move per product moved or bumped. Scentra keeps its hottest products next to dispatch, so a blockage there costs it more, relative to its normal walking, than it costs a static layout.",
+   "passed": true,
+   "values": {
+    "static": {
+     "during_metres_per_order": 458.7783693379791,
+     "during_gap_pct": 0.050552091328315285,
+     "after_metres_per_order": 439.31917448405255,
+     "after_gap_pct": -0.2006751454515565,
+     "emergency_moves": 153.4,
+     "blocked_picks": 0
+    },
+    "quarterly": {
+     "during_metres_per_order": 399.7923344947735,
+     "during_gap_pct": -0.13346592656950929,
+     "after_metres_per_order": 354.28105065666045,
+     "after_gap_pct": 0.032462695976054334,
+     "emergency_moves": 141.2,
+     "blocked_picks": 0
+    },
+    "scentra": {
+     "during_metres_per_order": 335.81028571428567,
+     "during_gap_pct": 4.262373114293827,
+     "after_metres_per_order": 321.3858911819887,
+     "after_gap_pct": 1.3621569370474873,
+     "emergency_moves": 160.0,
+     "blocked_picks": 0
+    }
+   }
+  },
+  {
+   "id": "X4",
+   "type": "exception",
+   "title": "Missing stock record, new products with no slot",
+   "synthetic": false,
+   "input": "19,773 orders, 517,254 order lines, 305 picking days (2010-12-01 to 2011-12-09), UCI Online Retail II; 652 products first seen in the test period have no slot and get a random free one on first order",
+   "baseline": "Static ABC layout on the same orders",
+   "result": "static: 498.3 m per order containing a new product, scentra: 356.3 m per order containing a new product, scentra scout 2: 354.8 m per order containing a new product",
+   "metric": "Walking per order for orders that contain a new product; pass if Scentra is no worse than static",
+   "limits": "Simulated on real orders, not measured in a warehouse. Layout, 1.0 m/s walking speed and minutes per move are assumptions. No congestion, replenishment, slot sizes or batching.",
+   "passed": true,
+   "values": {
+    "static": {
+     "metres_per_order_with_new": 498.32172818400807,
+     "new_line_dispatch_cost": 41.64619885211672,
+     "orders_with_new": 12869.0
+    },
+    "scentra": {
+     "metres_per_order_with_new": 356.26935426218046,
+     "new_line_dispatch_cost": 14.61415697152483,
+     "orders_with_new": 12869.0
+    },
+    "scentra scout 2": {
+     "metres_per_order_with_new": 354.79644416815603,
+     "new_line_dispatch_cost": 14.3161003843089,
+     "orders_with_new": 12869.0
+    }
+   }
+  },
+  {
+   "id": "X5",
+   "type": "stress",
+   "title": "Sudden hit on a slow-moving product",
+   "synthetic": true,
+   "input": "Real orders plus product 90092 (Blue Crystal Boot Phone Charm), sold 9 times in the history year, added to 15% of orders for 30 picking days from 2011-03-01, labelled synthetic",
+   "baseline": "Its slot before the surge: rank 3947 of 4,800 by distance to dispatch; a static layout never moves it",
+   "result": "Picking days to reach the best 10% of slots, per seed: [6, 7, 6, 6, 7]",
+   "metric": "Picking days until the product sits in the best 10% of slots; pass if within 7 for every seed",
+   "limits": "Simulated on real orders, not measured in a warehouse. Layout, 1.0 m/s walking speed and minutes per move are assumptions. No congestion, replenishment, slot sizes or batching.",
+   "passed": true,
+   "values": {
+    "sku": "90092",
+    "start_rank": 3947,
+    "days_needed": [
+     6,
+     7,
+     6,
+     6,
+     7
+    ]
+   }
+  },
+  {
+   "id": "C1",
+   "type": "safety",
+   "title": "Cold-chain and heavy-item rules",
+   "synthetic": true,
+   "input": "19,773 orders, 517,254 order lines, 305 picking days (2010-12-01 to 2011-12-09), UCI Online Retail II; synthetic tags: 5% of products cold-chain (aisles A01-A02 only), 10% heavy (levels 1-2 only)",
+   "baseline": "Static ABC layout set once from the history period (simple heuristic) and a quarterly full re-slot (common practice), on the same orders and the same S-shape routing, all under the same rules",
+   "result": "Violations: {'random': 0, 'static': 0, 'quarterly': 0, 'oracle_month': 0, 'scentra': 0}. Constrained walking: Scentra 334.1 m vs static 421.1 m (20.7% less), quarterly 370.5 m",
+   "metric": "Products in a slot their rules forbid, checked every picking day for every policy; pass if zero",
+   "limits": "Simulated on real orders, not measured in a warehouse. Layout, 1.0 m/s walking speed and minutes per move are assumptions. No congestion, replenishment, slot sizes or batching. Tags are synthetic, drawn with a fixed seed.",
+   "passed": true,
+   "values": {
+    "violations": {
+     "random": 0,
+     "static": 0,
+     "quarterly": 0,
+     "oracle_month": 0,
+     "scentra": 0
+    },
+    "policies": {
+     "static": {
+      "metres_per_order": 421.1304506144743,
+      "walking_reduction_pct": 0.0,
+      "moves": 0.0,
+      "net_labour_hours": 0.0,
+      "unconstrained_metres_per_order": 408.21875891367023,
+      "violations": 0
+     },
+     "quarterly": {
+      "metres_per_order": 370.4637273049107,
+      "walking_reduction_pct": 12.031123191314098,
+      "moves": 21052.0,
+      "net_labour_hours": -1476.0463555555555,
+      "unconstrained_metres_per_order": 347.77819855358325,
+      "violations": 0
+     },
+     "scentra": {
+      "metres_per_order": 334.1311444899611,
+      "walking_reduction_pct": 20.658517093117325,
+      "moves": 3048.4,
+      "net_labour_hours": 223.8103555555552,
+      "unconstrained_metres_per_order": 308.85957618975374,
+      "violations": 0
+     }
+    }
+   }
+  },
+  {
+   "id": "T1",
+   "type": "tuning",
+   "title": "Move cost 2 to 20 minutes with auto-tuned settings",
+   "synthetic": false,
+   "input": "19,773 orders, 517,254 order lines, 305 picking days (2010-12-01 to 2011-12-09), UCI Online Retail II; settings tuned on year 1 only: history 2009-12-01 to 2010-05-30, validation replay 2010-06-01 to 2010-11-30 (11,273 orders)",
+   "baseline": "Static ABC layout on the same test-year orders (net labour 0 by definition)",
+   "result": "2 min: K = 20, rho = 0.05, theta = 1, re-target, net +443 h; 5 min: K = 10, rho = 0.05, theta = 1, re-target, net +292 h; 10 min: K = 2, rho = 0.01, theta = 1, re-target, net +221 h; 20 min: K = 2, rho = 0.01, theta = 1, net +142 h",
+   "metric": "Net labour hours on the test year = walking hours saved - moves x minutes per move; pass if at least zero at every move cost",
+   "limits": "Simulated on real orders, not measured in a warehouse. Layout, 1.0 m/s walking speed and minutes per move are assumptions. No congestion, replenishment, slot sizes or batching.",
+   "passed": true,
+   "values": {
+    "2 min": {
+     "recommendation": "K = 20, rho = 0.05, theta = 1, re-target",
+     "validation_net": 214.1502666666666,
+     "net": 442.5931555555554,
+     "metres_per_order": 290.67911596621667,
+     "moves": 6089.8
+    },
+    "5 min": {
+     "recommendation": "K = 10, rho = 0.05, theta = 1, re-target",
+     "validation_net": 137.39413333333354,
+     "net": 292.36364444444445,
+     "metres_per_order": 308.85957618975374,
+     "moves": 3040.4
+    },
+    "10 min": {
+     "recommendation": "K = 2, rho = 0.01, theta = 1, re-target",
+     "validation_net": 102.3550666666666,
+     "net": 221.01791111111135,
+     "metres_per_order": 349.46872199463917,
+     "moves": 610.0
+    },
+    "20 min": {
+     "recommendation": "K = 2, rho = 0.01, theta = 1",
+     "validation_net": 61.81915555555558,
+     "net": 142.07222222222188,
+     "metres_per_order": 352.20196834066667,
+     "moves": 496.8
+    }
+   }
+  },
+  {
+   "id": "T2",
+   "type": "tuning",
+   "title": "Tune on year 1 only, test once on year 2",
+   "synthetic": false,
+   "input": "19,773 orders, 517,254 order lines, 305 picking days (2010-12-01 to 2011-12-09), UCI Online Retail II; settings tuned on year 1 only: history 2009-12-01 to 2010-05-30, validation replay 2010-06-01 to 2010-11-30 (11,273 orders)",
+   "baseline": "Round 1 settings (rho 0.02, theta 0.5, K 10), which were picked by sweeping the test year itself (in-sample), and the static layout",
+   "result": "Tuned on year 1: K = 10, rho = 0.05, theta = 1, re-target. On the test year: 308.9 m per order (24.3% below static), 3,040 moves, net +292 h, vs Round 1 in-sample 318.7 m, net +256 h",
+   "metric": "Walking per order and net labour hours at 5 min per move, test year run once with settings frozen from year 1; pass if net labour stays above zero and the settings used by every other scenario are exactly these",
+   "limits": "Simulated on real orders, not measured in a warehouse. Layout, 1.0 m/s walking speed and minutes per move are assumptions. No congestion, replenishment, slot sizes or batching. The grid covers 96 settings; finer grids may tune differently.",
+   "passed": true,
+   "values": {
+    "chosen": {
+     "rho": 0.05,
+     "theta": 1.0,
+     "budget": 10,
+     "retarget": true,
+     "metres_per_order": 303.70240397409736,
+     "moves": 1553.8,
+     "walking_hours_saved": 266.87746666666686,
+     "net_labour_hours": 137.39413333333354
+    },
+    "out_of_sample": {
+     "metres_per_order": 308.85957618975374,
+     "walking_reduction_pct": 24.33969055913202,
+     "moves": 3040.4,
+     "net_labour_hours": 292.36364444444445
+    },
+    "round1_in_sample": {
+     "metres_per_order": 318.7488029130631,
+     "walking_reduction_pct": 21.917159377658134,
+     "moves": 2824.0,
+     "net_labour_hours": 256.080400000001
+    }
+   }
+  },
+  {
+   "id": "G1",
+   "type": "method",
+   "title": "Planner vs exact optimum on a 200-product sub-problem",
+   "synthetic": false,
+   "input": "200 real products and their slots on 2011-06-01 (Scentra, seed 1), trails frozen, budget 10 moves per night",
+   "baseline": "Exact optimum of sum(trail x dispatch cost) from the Hungarian algorithm (scipy linear_sum_assignment)",
+   "result": "Gap to optimum: start 15.9%, after 1 night 12.8%, 5 nights 5.6%, 10 nights 2.4%, settles at 1.3% after 25 nights (theta 0.5); without the threshold it settles at 0.4%",
+   "metric": "Percentage above the optimum; reported, no pass mark",
+   "limits": "The sub-problem freezes trails and ignores routing, so it measures the planner alone. The threshold deliberately leaves near-ties in place to avoid churn.",
+   "passed": null,
+   "values": {
+    "date": "2011-06-01",
+    "products": 200,
+    "budget_per_night": 10,
+    "start_gap_pct": 15.929057761735276,
+    "optimum": 35354.724989015915,
+    "products_out_of_optimal_slot_at_start": 199,
+    "runs": {
+     "theta=0.5": {
+      "gap_pct_by_night": [
+       15.929057761735276,
+       12.829441856282497,
+       10.18461028331863,
+       8.43256408923767,
+       7.01058718644143,
+       5.601518110934212,
+       4.554823117074824,
+       3.729164552758113,
+       3.1273568014434705,
+       2.7569402084010264,
+       2.380977419987418,
+       2.1253132231235483,
+       1.9318716931150393,
+       1.792323985375588,
+       1.7009096719330374,
+       1.5972183310392296,
+       1.523196896706569,
+       1.4474780679877952,
+       1.4118109847523597,
+       1.3823089210265538,
+       1.3420597354617758,
+       1.312956338775173,
+       1.2957045958672309,
+       1.2843528275512384,
+       1.2770897620823396,
+       1.2770897620823396
+      ],
+      "nights_until_no_moves": 25,
+      "moves_used": 176,
+      "final_gap_pct": 1.2770897620823396
+     },
+     "theta=0": {
+      "gap_pct_by_night": [
+       15.929057761735276,
+       13.137076723817941,
+       11.094060646853698,
+       9.79913855981469,
+       8.838848650365549,
+       7.985857070184466,
+       7.126324130440409,
+       6.60051288399095,
+       6.163707479423919,
+       5.777664186008424,
+       5.312651407988023,
+       5.066081058380711,
+       4.818260723010082,
+       4.578569143320532,
+       4.3110615586649415,
+       4.078925210001794,
+       3.875758361737547,
+       3.684727672006627,
+       3.462274772771101,
+       3.2918434590590406,
+       3.140456052010032,
+       2.976524139565351,
+       2.774789183030757,
+       2.6058016330895883,
+       2.4713196972961926,
+       2.1997457023316125,
+       1.9208443924126017,
+       1.7510305986891073,
+       1.6572958676023042,
+       1.5526257252008069,
+       1.4625033665980114,
+       1.3815747109202636,
+       1.2965726784561316,
+       1.2018244509998333,
+       1.1308782610994994,
+       1.083245114478415,
+       1.0354106414882436,
+       0.9876180751557051,
+       0.9106973511651573,
+       0.7890083767404743,
+       0.7122906278446584,
+       0.6611568990080752,
+       0.6105053562630802,
+       0.5594881608326441,
+       0.5199243965766431,
+       0.4924120461487824,
+       0.4685478535878085,
+       0.4564525535812214,
+       0.4256916469256078,
+       0.4181902675245208,
+       0.4119515170570187,
+       0.40435138202215004,
+       0.38891134743279654,
+       0.38354641793079125,
+       0.382388503022546,
+       0.3780307529936522,
+       0.3773336792056492,
+       0.375257609448143,
+       0.3724265211441091,
+       0.3705490101696629,
+       0.3694241951957
+      ],
+      "nights_until_no_moves": 60,
+      "moves_used": 562,
+      "final_gap_pct": 0.3694241951957
+     }
+    },
+    "note": "Trails are frozen, so this isolates the planner. With one cost per slot the exact optimum puts the hottest product in the cheapest slot."
+   }
+  }
+ ]
+}

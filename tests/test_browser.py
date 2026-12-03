@@ -1,0 +1,30 @@
+import json
+
+from scentra import browser
+
+
+def test_browser_entry_points_round_trip(tmp_path, small_lines):
+    table = small_lines.rename(columns={"Invoice": "Order No", "StockCode": "Item Code"})
+    table["Order Date"] = table["InvoiceDate"].dt.strftime("%d/%m/%Y %H:%M")
+    path = tmp_path / "orders.csv"
+    table[["Order No", "Item Code", "Order Date"]].to_csv(path, index=False)
+    found = json.loads(browser.inspect_file(str(path), "orders.csv"))
+    assert found["guess"]["order_id"] == "Order No" and found["guess"]["date"] == "Order Date"
+    mapping = json.dumps({"order_id": "Order No", "sku": "Item Code", "date": "Order Date"})
+    checked = json.loads(browser.check(str(path), "orders.csv", mapping, True))
+    assert checked["report"]["rows_kept"] == len(table)
+    calls = []
+    settings = {
+        "warehouse": {"aisles": 8, "bays": 10, "levels": 4, "sides": 2, "dispatch": "right"},
+        "params": {"rho": 0.05, "theta": 1.0, "budget": 6, "retarget": True},
+        "stress": {"extra_orders": 0.3, "scan_loss": 0.2, "block_days": 5},
+    }
+    result = json.loads(
+        browser.run(
+            str(path), "orders.csv", mapping, True, json.dumps(settings), lambda *a: calls.append(a)
+        )
+    )
+    assert [row["policy"] for row in result["summary"]] == ["static", "quarterly", "scentra"]
+    assert result["move_list_csv"].startswith("order,sku")
+    assert any("orders re-sampled" in w for w in result["warnings"])
+    assert calls and calls[-1][1] == calls[-1][2]

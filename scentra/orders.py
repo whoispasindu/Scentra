@@ -1,3 +1,4 @@
+import gzip
 import io
 import re
 from dataclasses import asdict, dataclass, field
@@ -163,7 +164,10 @@ def guess_columns(headers: list[str]) -> dict[str, str | None]:
 
 
 def read_table(source: Path | bytes, filename: str, sheet: str | int | None = 0) -> pd.DataFrame:
-    """Read a CSV, TSV or Excel upload into a table of raw columns."""
+    """Read a CSV, TSV or Excel upload (optionally gzipped) into a table of raw columns."""
+    if filename.lower().endswith(".gz"):
+        raw_bytes = source if isinstance(source, bytes) else Path(source).read_bytes()
+        return read_table(gzip.decompress(raw_bytes), filename[:-3], sheet)
     suffix = Path(filename).suffix.lower()
     if suffix in (".xlsx", ".xlsm", ".xls"):
         handle = io.BytesIO(source) if isinstance(source, bytes) else source

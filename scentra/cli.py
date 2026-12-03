@@ -4,7 +4,7 @@ from pathlib import Path
 import typer
 
 from scentra import benchmark as bench
-from scentra import config, data, evidence, orders, runner, scenarios, tuning
+from scentra import config, data, evidence, export, orders, runner, scenarios, tuning
 from scentra.custom import run_custom
 from scentra.layout import DISPATCH_POSITIONS, Warehouse
 
@@ -197,6 +197,33 @@ def tune_command(
         "cells": [tuning.cell_dict(c, minutes_per_move) for c in cells],
     }
     typer.echo(f"written: {bench.write_json(payload, 'tuning.json')}")
+
+
+VIEWER_DATA = config.ROOT / "viewer" / "public" / "data"
+
+
+@app.command("export-viewer")
+def export_viewer_command(
+    out: Path = typer.Option(VIEWER_DATA, help="Folder the web app reads"),
+    seeds: str = typer.Option(
+        "1-5", help="Seeds for the what-if grid; the first drives the replay"
+    ),
+    sample: bool = typer.Option(False, help="Also rebuild the Run tab sample from the workbook"),
+    jobs: int = typer.Option(runner.default_jobs(), help="Parallel worker processes"),
+) -> None:
+    """Write the web app's data: index.json, one file per day, scenarios and the engine bundle."""
+    plan = scenarios.load_scenarios()
+    params = config.PlannerParams(**plan["planner"])
+    ctx = scenarios.Context(data.load_workload(), bench.parse_seeds(seeds), 5.0, jobs)
+    out.mkdir(parents=True, exist_ok=True)
+    index = export.export_viewer(ctx.workload, out, params, ctx.seeds, ctx.run, progress=typer.echo)
+    found = config.RESULTS_DIR / "scenarios.json"
+    if found.exists():
+        (out / "scenarios.json").write_text(found.read_text())
+    typer.echo(f"engine bundle: {export.write_engine_bundle(out)}")
+    if sample or not (out / "sample_orders.csv.gz").exists():
+        typer.echo(f"sample: {export.write_sample(data.load_raw(), out)}")
+    typer.echo(f"days: {len(index['dates'])}, written to {out}")
 
 
 @app.command("check")
