@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatedNumber, More } from "../components/Motion";
+import RunBoard from "../components/RunBoard";
 import { loadScenarios, type Scenario, type Scenarios } from "../data";
 import { cancelQueued, rerun, useReruns, type Rerun } from "../lib/reruns";
 
@@ -265,16 +266,6 @@ export default function TestsTab() {
   const seeds = allSeeds ? data.seeds : data.seeds.slice(0, 1);
   const runOne = (id: string) => rerun([id], seeds);
   const quick = data.scenarios.filter((s) => !LONG_RUNS.has(s.id)).map((s) => s.id);
-  const finished = Object.values(reruns).filter((r) => r.state === "done");
-  const matched = data.scenarios.filter((s) => {
-    const r = reruns[s.id];
-    return (
-      r?.state === "done" &&
-      r.run.seeds.join() === data.seeds.join() &&
-      r.run.result === s.result &&
-      r.run.passed === s.passed
-    );
-  }).length;
   const waiting = Object.values(reruns).some((r) => r.state === "queued");
   const cardProps = (s: Scenario) => ({
     state: reruns[s.id],
@@ -355,12 +346,9 @@ export default function TestsTab() {
             </button>
           )}
         </div>
-        {finished.length > 0 && (
-          <div style={{ flexBasis: "100%", fontSize: 13.5, fontWeight: 600 }}>
-            {finished.length} re-run{finished.length === 1 ? "" : "s"} finished · {matched}{" "}
-            identical to the published result
-          </div>
-        )}
+        <div style={{ flexBasis: "100%", minWidth: 0 }}>
+          <RunBoard variant="page" />
+        </div>
         <More summary="What happens when I re-run?" className="more-full">
           The engine runs through Pyodide (Python compiled for the browser); the first run downloads
           about 30 MB. With all {data.seeds.length} seeds the result should match the published one

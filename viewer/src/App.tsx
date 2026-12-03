@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Brand from "./components/Brand";
 import Nav from "./components/Nav";
+import RunDock from "./components/RunDock";
 import Tips from "./components/Tips";
 import { showTips } from "./lib/tips";
 import Timeline from "./components/Timeline";
@@ -91,6 +92,7 @@ export default function App() {
         </div>
       </header>
       {index && <Tips page={route.tab} />}
+      {route.tab !== "tests" && <RunDock onOpenTests={() => goPage("tests")} />}
       {error && (
         <main className="main">
           <div className="error">Could not load the precomputed results: {error}</div>
