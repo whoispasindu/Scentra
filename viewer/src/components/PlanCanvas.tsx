@@ -121,9 +121,11 @@ export function PlanLegend({ heat }: { heat: boolean }) {
 export default function PlanPreview({
   plan,
   maxHeight = 420,
+  compact = false,
 }: {
   plan: FloorPlanSpec;
   maxHeight?: number;
+  compact?: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -151,7 +153,7 @@ export default function PlanPreview({
           aria-label={`Floor plan ${plan.name}: ${analysis.racks} rack bays, ${analysis.slots} slots`}
         />
       </div>
-      <PlanLegend heat />
+      {!compact && <PlanLegend heat />}
     </figure>
   );
 }

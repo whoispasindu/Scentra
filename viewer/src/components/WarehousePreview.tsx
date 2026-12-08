@@ -4,11 +4,12 @@ import { faceX, RAMP, slotCount, xDispatch } from "../lib/layout";
 interface Props {
   w: WarehouseMeta;
   maxHeight?: number;
+  compact?: boolean;
 }
 
 const SHADES = RAMP.slice(1);
 
-export default function WarehousePreview({ w, maxHeight = 420 }: Props) {
+export default function WarehousePreview({ w, maxHeight = 420, compact = false }: Props) {
   const last = (w.aisles - 1) * w.aisle_pitch;
   const depth = w.bays * w.bay_width;
   const front = depth + w.cross_aisle;
@@ -67,7 +68,8 @@ export default function WarehousePreview({ w, maxHeight = 420 }: Props) {
             );
           }),
         )}
-        {w.aisles <= 30 &&
+        {!compact &&
+          w.aisles <= 30 &&
           Array.from({ length: w.aisles }, (_, aisle) => (
             <text
               key={aisle}
@@ -99,40 +101,44 @@ export default function WarehousePreview({ w, maxHeight = 420 }: Props) {
         >
           DISPATCH
         </text>
-        <text
-          x={last + 2.5}
-          y={front + unit * 4.6}
-          fontSize={unit * 1.3}
-          fill="#5b5e66"
-          textAnchor="end"
-        >
-          about {floorWidth} m × {floorDepth} m
-        </text>
+        {!compact && (
+          <text
+            x={last + 2.5}
+            y={front + unit * 4.6}
+            fontSize={unit * 1.3}
+            fill="#5b5e66"
+            textAnchor="end"
+          >
+            about {floorWidth} m × {floorDepth} m
+          </text>
+        )}
       </svg>
-      <figcaption
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: "6px 16px",
-          marginTop: 8,
-          fontSize: 12.5,
-          color: "var(--ink2)",
-        }}
-      >
-        <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <span style={{ display: "flex" }}>
-            {SHADES.map((c) => (
-              <span key={c} style={{ width: 14, height: 10, background: c }} />
-            ))}
+      {!compact && (
+        <figcaption
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: "6px 16px",
+            marginTop: 8,
+            fontSize: 12.5,
+            color: "var(--ink2)",
+          }}
+        >
+          <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={{ display: "flex" }}>
+              {SHADES.map((c) => (
+                <span key={c} style={{ width: 14, height: 10, background: c }} />
+              ))}
+            </span>
+            far → close to dispatch
           </span>
-          far → close to dispatch
-        </span>
-        <span>
-          {w.aisles} aisles · {w.bays} bays · {w.levels} levels · {slotCount(w).toLocaleString()}{" "}
-          slots
-        </span>
-      </figcaption>
+          <span>
+            {w.aisles} aisles · {w.bays} bays · {w.levels} levels · {slotCount(w).toLocaleString()}{" "}
+            slots
+          </span>
+        </figcaption>
+      )}
     </figure>
   );
 }

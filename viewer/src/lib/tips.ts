@@ -94,6 +94,11 @@ export const TIPS: Record<PageId, Tip[]> = {
       text: "Record moves made outside the plan, or upload a fresh locations file after a stock count.",
     },
     {
+      target: "profile-design",
+      title: "Warehouse design",
+      text: "The layout saved with this warehouse. Darker racks are closer to dispatch.",
+    },
+    {
       target: "profile-progress",
       title: "Since you started",
       text: "Your saved orders walked with and without the moves marked done. Modelled, not measured.",

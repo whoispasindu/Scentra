@@ -15,7 +15,8 @@ import type { FloorPlanSpec } from "../lib/floorplan";
 import { int, longDate, shortDate } from "../lib/format";
 import { label, slotCount } from "../lib/layout";
 import { generateLabels, toCsv } from "../lib/naming";
-import WarehousePicker from "../components/WarehousePicker";
+import WarehousePicker, { warehouseShape } from "../components/WarehousePicker";
+import WarehouseThumb from "../components/WarehouseThumb";
 import {
   activeProfileId,
   addEvent,
@@ -493,6 +494,7 @@ export default function ProfileTab({ index }: { index: Index }) {
           <WarehousePicker
             profiles={profiles}
             activeId={activeId}
+            base={index.warehouse}
             onOpen={choose}
             onAdd={() => (window.location.hash = "#/run")}
           />
@@ -1082,6 +1084,21 @@ export default function ProfileTab({ index }: { index: Index }) {
         </div>
 
         <div className="profile-col">
+          <section className="card" aria-labelledby="design-title" data-tip="profile-design">
+            <div className="profile-card-head">
+              <h2 id="design-title">Warehouse design</h2>
+              {shown && <span className="muted">{int(shown.slots)} slots</span>}
+            </div>
+            <p className="sub" style={{ margin: "2px 0 10px" }}>
+              {warehouseShape(profile, index.warehouse)}
+            </p>
+            <WarehouseThumb warehouse={profile.warehouse} base={index.warehouse} maxHeight={260} />
+            <p className="muted" style={{ margin: "8px 0 0" }}>
+              Saved with this warehouse. To change the design, set it up on the Run page and save it
+              as a new warehouse.
+            </p>
+          </section>
+
           <section className="card" aria-labelledby="progress-title" data-tip="profile-progress">
             <div className="profile-card-head">
               <h2 id="progress-title">Since you started</h2>

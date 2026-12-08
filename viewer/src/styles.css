@@ -4203,6 +4203,8 @@ a.btn {
   border-radius: 12px;
   background: #ffffff;
   font: inherit;
+  color: inherit;
+  text-decoration: none;
   text-align: left;
   cursor: pointer;
   transition:
@@ -4222,11 +4224,35 @@ a.btn {
   background: linear-gradient(180deg, var(--accent-bg), #ffffff 80%);
 }
 
+.wh-picker-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 132px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--floor);
+}
+
+.wh-picker-thumb > figure {
+  width: 100%;
+}
+
+.wh-picker-thumb .plan-preview-frame {
+  padding: 4px;
+}
+
+.wh-picker-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .wh-picker-name {
   font-size: 16px;
   font-weight: 700;
   color: var(--ink);
-  padding-right: 90px;
 }
 
 .wh-picker-meta {
@@ -4236,8 +4262,9 @@ a.btn {
 
 .wh-picker-last {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: 22px;
+  right: 24px;
+  background: #ffffff;
 }
 
 .wh-picker-open {
@@ -4250,14 +4277,11 @@ a.btn {
 }
 
 .wh-picker-add {
+  min-height: 200px;
   border-style: dashed;
   background: transparent;
   justify-content: center;
   padding-bottom: 16px;
-}
-
-.wh-picker-add .wh-picker-name {
-  padding-right: 0;
 }
 
 .home-picker {

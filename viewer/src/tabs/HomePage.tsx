@@ -289,6 +289,7 @@ export default function HomePage({ index, go }: { index: Index; go: (tab: TabId)
           <WarehousePicker
             profiles={saved}
             activeId={activeProfileId()}
+            base={index.warehouse}
             onOpen={(id) => {
               chooseProfile(id);
               go("warehouse");
