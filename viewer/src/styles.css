@@ -1774,6 +1774,19 @@ a.btn {
 .drawer-counts {
   color: var(--ink2);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.drawer-hover {
+  order: 10;
+  flex: 1 0 100%;
+  min-width: 0;
+  height: 1.45em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink3);
+  font-variant-numeric: tabular-nums;
 }
 
 .drawer-problems {

@@ -514,12 +514,20 @@ export default function FloorPlanEditor({
                 <strong>{analysis.racks.toLocaleString()}</strong> bays × {plan.levels} levels ={" "}
                 <strong>{analysis.slots.toLocaleString()}</strong> slots · {analysis.docks} dispatch
                 · farthest rack {analysis.farthestMetres.toFixed(0)} m
-                {hover && ` · row ${hover[0] + 1}, column ${hover[1] + 1}`}
-                {hoverCodes && (
+              </span>
+              <span className="drawer-hover" aria-live="off">
+                {hover ? (
                   <>
-                    {" · "}
-                    <strong className="hover-code">{hoverCodes}</strong>
+                    Row {hover[0] + 1}, column {hover[1] + 1}
+                    {hoverCodes && (
+                      <>
+                        {" · "}
+                        <strong className="hover-code">{hoverCodes}</strong>
+                      </>
+                    )}
                   </>
+                ) : (
+                  "Point at a cell to see its row, column and location codes"
                 )}
               </span>
               {blockers.length > 0 ? (
