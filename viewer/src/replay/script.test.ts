@@ -52,6 +52,14 @@ describe("replay scripts", () => {
     if (night.kind === "night") expect(moveProgress(night, night.duration, 9)).toBe(1);
   });
 
+  it("keeps the night in the same place while a quick day's orders load", () => {
+    const loading = quickScript([], 6, 0.9);
+    const loaded = quickScript(orders, 6, 0.9);
+    expect(loading.segments.map((s) => s.kind)).toEqual(["rush", "night"]);
+    expect(loading.segments.map((s) => s.start)).toEqual(loaded.segments.map((s) => s.start));
+    expect(locate(loading, 0.05)?.segment.kind).toBe("rush");
+  });
+
   it("finds the segment for a moment and loops single replays", () => {
     const script = watchScript(orders, 2, 1);
     expect(locate(script, 0)?.segment.kind).toBe("order");

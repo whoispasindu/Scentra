@@ -30,6 +30,8 @@ export interface Engine {
   plan: (order: number, layout: Layout) => WalkPlan;
 }
 
+const QUICK_SECONDS = 0.9;
+
 interface Clock {
   key: string;
   base: number;
@@ -90,14 +92,17 @@ export function useReplay({
     const moves = day.moves.length;
     if (mode === "none") return EMPTY_SCRIPT;
     if (mode === "night") return nightScript(moves);
-    if (mode === "quick") return quickScript(orders ?? [], moves, 1);
+    if (mode === "quick") return quickScript(orders ?? [], moves, QUICK_SECONDS);
     if (!orders) return EMPTY_SCRIPT;
     if (mode === "focus")
       return orders.length ? orderScript(orders[focusOrder], focusOrder) : EMPTY_SCRIPT;
     return watchScript(orders, moves, detail);
   }, [mode, orders, day.moves.length, focusOrder, detail]);
 
-  const key = `${date}|${mode === "frozen" ? "watch" : mode}|${orders ? "ready" : "wait"}|${focusOrder}|${detail}`;
+  const key =
+    mode === "quick"
+      ? `${date}|quick`
+      : `${date}|${mode === "frozen" ? "watch" : mode}|${orders ? "ready" : "wait"}|${focusOrder}|${detail}`;
   const running = mode !== "frozen" && mode !== "none";
 
   const readTime = useCallback((): number => {

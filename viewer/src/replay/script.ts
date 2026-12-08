@@ -73,10 +73,10 @@ export function watchScript(orders: OrderEntry[], moves: number, detail: number)
 }
 
 export function quickScript(orders: OrderEntry[], moves: number, seconds: number): Script {
-  const parts: Part[] = [];
-  if (orders.length)
-    parts.push({ kind: "rush", from: 0, to: orders.length, duration: 0.62, glow: 0.22 });
-  parts.push(night(moves, true));
+  const parts: Part[] = [
+    { kind: "rush", from: 0, to: orders.length, duration: 0.62, glow: 0.3 },
+    night(moves, true),
+  ];
   const script = sequence(parts);
   const scale = seconds / script.total;
   return {

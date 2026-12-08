@@ -50,6 +50,7 @@ export function momentOf(engine: Engine, time: number, ready: boolean): Moment {
     };
   }
   if (segment.kind === "rush") {
+    if (segment.to === segment.from) return none;
     const done = rushDone(segment, local);
     return { ...none, phase: "rush", rushDone: done, ordersDone: segment.from + done };
   }

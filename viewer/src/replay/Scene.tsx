@@ -179,7 +179,10 @@ export function WalkLayer({ engine, layout }: { engine: Engine; layout: Layout }
   const pin = useRef<THREE.Group>(null);
   const picks = useRef<THREE.InstancedMesh>(null);
   const shown = useRef<number>(-1);
-  const capacity = useMemo(() => Math.max(1, ...orders.map((o) => o.static.length)), [orders]);
+  const capacity = useMemo(
+    () => roomFor(Math.max(1, ...orders.map((o) => o.static.length))),
+    [orders],
+  );
 
   useFrame(() => {
     const here = engine.locate();
@@ -243,7 +246,12 @@ export function WalkLayer({ engine, layout }: { engine: Engine; layout: Layout }
           <meshBasicMaterial color={ROUTE_COLOR} transparent opacity={0.22} depthWrite={false} />
         </mesh>
       </group>
-      <instancedMesh key={capacity} ref={picks} args={[undefined, undefined, capacity]}>
+      <instancedMesh
+        key={capacity}
+        ref={picks}
+        args={[undefined, undefined, capacity]}
+        visible={false}
+      >
         <boxGeometry args={[0.95, 0.5, 1.08]} />
         <meshBasicMaterial color={ROUTE_COLOR} />
       </instancedMesh>
@@ -279,25 +287,38 @@ export function RushLayer({ engine, layout }: { engine: Engine; layout: Layout }
     const matrix = new THREE.Matrix4();
     const glow = rush.segment.glow;
     rush.positions.forEach((position, i) => {
-      const age = local - rush.at[i];
-      const size = age >= 0 && age < glow ? 1.55 - (age / glow) * 0.9 : 0;
+      const size = flashSize((local - rush.at[i]) / glow);
       matrix.makeScale(size, size, size).setPosition(position);
       instances.setMatrixAt(i, matrix);
     });
+    instances.count = rush.positions.length;
     instances.instanceMatrix.needsUpdate = true;
   });
 
   if (!rush || !rush.positions.length) return null;
+  const capacity = roomFor(rush.positions.length);
   return (
     <instancedMesh
-      key={rush.positions.length}
+      key={capacity}
       ref={mesh}
-      args={[undefined, undefined, rush.positions.length]}
+      args={[undefined, undefined, capacity]}
+      visible={false}
     >
       <boxGeometry args={[0.95, 0.5, 1.08]} />
       <meshBasicMaterial color={ROUTE_COLOR} />
     </instancedMesh>
   );
+}
+
+export function roomFor(count: number): number {
+  return 2 ** Math.ceil(Math.log2(Math.max(16, count)));
+}
+
+export function flashSize(progress: number): number {
+  if (progress < 0 || progress >= 1) return 0;
+  if (progress < 0.2) return 1 + (progress / 0.2) * 0.5;
+  const t = (progress - 0.2) / 0.8;
+  return 1.5 - t * t * (3 - 2 * t) * 0.6;
 }
 
 function arc(from: THREE.Vector3, to: THREE.Vector3, t: number, lift: number): THREE.Vector3 {

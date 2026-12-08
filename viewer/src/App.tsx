@@ -4,10 +4,10 @@ import Nav from "./components/Nav";
 import RunDock from "./components/RunDock";
 import Tips from "./components/Tips";
 import { showTips } from "./lib/tips";
-import { setPlayback, useDayTicker } from "./replay/playback";
+import { setPlayback, useDayTicker, usePlayback } from "./replay/playback";
 import Timeline from "./components/Timeline";
 import TourBar from "./components/TourBar";
-import { loadIndex, type Index } from "./data";
+import { loadDay, loadIndex, loadOrders, type Index } from "./data";
 import { isPeak, longDate } from "./lib/format";
 import { href, useRoute, type PageId, type TabId } from "./route";
 import HomePage from "./tabs/HomePage";
@@ -46,10 +46,19 @@ export default function App() {
   );
 
   const watchable = route.tab === "3d";
+  const { playing, speed } = usePlayback();
   useDayTicker(dayIndex, dates.length - 1, setDay, watchable, isDayTab);
   useEffect(() => {
     if (!isDayTab) setPlayback({ playing: false });
   }, [isDayTab]);
+  useEffect(() => {
+    if (!playing || !isDayTab) return;
+    const ahead = dates.slice(dayIndex + 1, dayIndex + 3);
+    for (const next of ahead) {
+      loadDay(next).catch(() => undefined);
+      if (watchable && (speed === "watch" || speed === 1)) loadOrders(next).catch(() => undefined);
+    }
+  }, [playing, speed, isDayTab, watchable, dates, dayIndex]);
   const nextDay = useCallback(() => {
     if (dayIndex >= dates.length - 1) setPlayback({ playing: false });
     else setDay(dayIndex + 1);
