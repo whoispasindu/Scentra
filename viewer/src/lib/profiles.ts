@@ -322,3 +322,31 @@ export async function keepStorage(): Promise<boolean> {
     return false;
   }
 }
+
+const ACTIVE_KEY = "scentra.profile";
+const CHOSEN_KEY = "scentra.profile.chosen";
+
+export function activeProfileId(): string | null {
+  return localStorage.getItem(ACTIVE_KEY);
+}
+
+export function chooseProfile(id: string) {
+  localStorage.setItem(ACTIVE_KEY, id);
+  sessionStorage.setItem(CHOSEN_KEY, id);
+}
+
+export function chosenThisVisit(): boolean {
+  return sessionStorage.getItem(CHOSEN_KEY) !== null;
+}
+
+export function daysSaved(profile: Profile): number {
+  return savedDays(profile).size;
+}
+
+export function uniqueName(base: string, profiles: Profile[]): string {
+  const taken = new Set(profiles.map((p) => p.name.trim().toLowerCase()));
+  if (!taken.has(base.toLowerCase())) return base;
+  let n = 2;
+  while (taken.has(`${base} ${n}`.toLowerCase())) n++;
+  return `${base} ${n}`;
+}

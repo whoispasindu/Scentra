@@ -4180,3 +4180,93 @@ a.btn {
   padding-left: 8px;
   padding-right: 8px;
 }
+
+.wh-picker {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.wh-picker-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 16px 18px 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+
+.wh-picker-card:hover {
+  border-color: var(--accent-line);
+  box-shadow: 0 6px 18px rgba(20, 23, 28, 0.08);
+  transform: translateY(-1px);
+}
+
+.wh-picker-card.is-active {
+  border-color: var(--accent-line);
+  background: linear-gradient(180deg, var(--accent-bg), #ffffff 80%);
+}
+
+.wh-picker-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  padding-right: 90px;
+}
+
+.wh-picker-meta {
+  font-size: 13px;
+  color: var(--ink2);
+}
+
+.wh-picker-last {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+.wh-picker-open {
+  position: absolute;
+  left: 18px;
+  bottom: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
+.wh-picker-add {
+  border-style: dashed;
+  background: transparent;
+  justify-content: center;
+  padding-bottom: 16px;
+}
+
+.wh-picker-add .wh-picker-name {
+  padding-right: 0;
+}
+
+.home-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.home-picker h2 {
+  margin: 0;
+}

@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { engine } from "../engine/client";
 import type { Mapping, ProfileSalesResult, RunSettings } from "../engine/messages";
 import {
+  chooseProfile,
   keepStorage,
+  listProfiles,
+  uniqueName,
   newId,
   now,
   PROFILE_FORMAT,
@@ -31,8 +34,19 @@ export default function SaveProfile({
   disabled: boolean;
 }) {
   const [name, setName] = useState("My warehouse");
+  const [saved, setSaved] = useState<Profile[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    listProfiles().then(
+      (found) => {
+        setSaved(found);
+        setName((current) => uniqueName(current, found));
+      },
+      () => setSaved([]),
+    );
+  }, []);
+  const clash = saved.some((p) => p.name.trim().toLowerCase() === name.trim().toLowerCase());
 
   async function save() {
     setBusy(true);
@@ -76,7 +90,7 @@ export default function SaveProfile({
       };
       await saveProfile(profile, { [id]: found.csv });
       await keepStorage();
-      localStorage.setItem("scentra.profile", profile.id);
+      chooseProfile(profile.id);
       window.location.hash = "#/warehouse";
       window.scrollTo({ top: 0 });
     } catch (e) {
@@ -106,14 +120,21 @@ export default function SaveProfile({
           <span>Name</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
         </label>
-        <button type="submit" className="btn btn-primary" disabled={disabled || busy}>
-          {busy ? "Saving…" : "Save as my warehouse"}
+        <button type="submit" className="btn btn-primary" disabled={disabled || busy || clash}>
+          {busy ? "Saving…" : saved.length ? "Save as a new warehouse" : "Save as my warehouse"}
         </button>
       </form>
       {error && (
         <div className="error" role="alert" style={{ flexBasis: "100%" }}>
           Could not save: {error}
         </div>
+      )}
+      {saved.length > 0 && (
+        <p className="muted" style={{ flexBasis: "100%", margin: 0 }}>
+          {clash
+            ? `"${name.trim()}" is already saved: pick another name. Each warehouse keeps its own sales and moves.`
+            : `${saved.length} warehouse${saved.length === 1 ? " is" : "s are"} already saved (${saved.map((p) => p.name).join(", ")}). This one is saved next to ${saved.length === 1 ? "it" : "them"}; nothing is overwritten.`}
+        </p>
       )}
       {!locations && (
         <p className="muted" style={{ flexBasis: "100%", margin: 0 }}>

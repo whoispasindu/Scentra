@@ -15,7 +15,7 @@ The site opens on a short animated explainer of how Scentra works, with the head
 | Tab | What it shows |
 | --- | --- |
 | 1 Run | Describe your warehouse (a scale plan updates as you type), load your own order file (CSV, TSV, XLSX or .gz) or the sample, match the columns, check the data, and run static vs quarterly vs Scentra. Download tonight's move list as CSV or JSON. |
-| My warehouse | Your own warehouse, saved in this browser: add each day's sales, get tonight's moves, mark each one done or skipped, record changes made by hand, and export or import the whole profile as one zip (see below). |
+| My warehouse | Your own warehouses, saved in this browser (pick one on Home or here): add each day's sales, get tonight's moves, mark each one done or skipped, record changes made by hand, and export or import the whole profile as one zip (see below). |
 | 2 3D | Two warehouses, static beside Scentra, coloured by trail strength. Press play to watch the year (see below). Orbit, zoom, hover a slot, or press ⤢ for full screen. |
 | 3 Top-down | One real order from the chosen day, routed on both layouts. |
 | 4 Move plan | Tonight's swaps with arrows on the map, the checks they pass, and a demo approve and scan workflow. |
@@ -73,6 +73,8 @@ The Run page compares layouts once. **My warehouse** keeps a warehouse going day
 3. **Tonight's moves** lists the night's swaps with your location names. Mark each one **Done** or **Skipped**. Only moves marked done change the saved layout; moves left open are treated as not done.
 4. **Record changes made by hand**: a product moved outside the plan (it swaps places with whatever was in the slot), or a fresh "where products are now" file after a stock count, which replaces the saved layout from that day. Products that sell but have no slot yet are listed with a suggested free slot, as good as their demand.
 5. **Export profile** saves one zip: `profile.json` (everything needed to import it again, here or on another computer), one CSV per sales upload, the starting locations file, `changes.csv` (every move done or skipped and every change by hand), `current_layout.csv` and `tonight_moves.csv`.
+
+**Several warehouses.** Each warehouse is saved as its own profile, with its own sales, moves and settings; saving another one from the Run page never overwrites a saved one (names must differ). When warehouses are saved, the Home page opens with **Your warehouses**, and My warehouse asks which one to work on at the start of each visit; **Switch warehouse** changes it at any time.
 
 A profile stores only these inputs. The layout, the trails and every night's plan are rebuilt from them each time, with the same engine as the Run page (`scentra/profile.py`), so the same profile always gives the same plan. **Since you started** walks your saved orders on the layout as it really was each day, and on the same layout without the moves marked done: walking saved and net labour hours are modelled with the route model, not measured. Without a locations file, the products of the first upload are assumed to sit in an ABC layout, and the page says so.
 

@@ -76,7 +76,7 @@ export const TIPS: Record<PageId, Tip[]> = {
     {
       target: "profile-head",
       title: "Your saved warehouse",
-      text: "Saved in this browser only. Export a copy after each upload; import it on another computer.",
+      text: "Saved in this browser only. Export a copy after each upload; import it on another computer. With several warehouses, Switch warehouse changes which one you work on.",
     },
     {
       target: "profile-sales",

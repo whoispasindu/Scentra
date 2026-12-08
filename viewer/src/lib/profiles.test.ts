@@ -8,6 +8,7 @@ import {
   PROFILE_FORMAT,
   replaySettings,
   setMoveStatus,
+  uniqueName,
   unpackProfile,
   type Profile,
   type ProfileUpload,
@@ -96,6 +97,12 @@ describe("saved warehouse profiles", () => {
       text: sales.u1,
       days: ["2026-12-01", "2026-12-02"],
     });
+  });
+
+  it("names a new warehouse so it never clashes with a saved one", () => {
+    expect(uniqueName("My warehouse", [])).toBe("My warehouse");
+    const two = [base, { ...base, id: "p2", name: "colombo dc 2" }];
+    expect(uniqueName("Colombo DC", two)).toBe("Colombo DC 3");
   });
 
   it("refuses files that are not profile exports", () => {

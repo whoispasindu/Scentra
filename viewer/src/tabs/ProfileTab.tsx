@@ -15,8 +15,12 @@ import type { FloorPlanSpec } from "../lib/floorplan";
 import { int, longDate, shortDate } from "../lib/format";
 import { label, slotCount } from "../lib/layout";
 import { generateLabels, toCsv } from "../lib/naming";
+import WarehousePicker from "../components/WarehousePicker";
 import {
+  activeProfileId,
   addEvent,
+  chooseProfile,
+  chosenThisVisit,
   addUpload,
   deleteProfile,
   exportName,
@@ -40,7 +44,6 @@ import {
   type Sales,
 } from "../lib/profiles";
 
-const ACTIVE_KEY = "scentra.profile";
 const MOVE_COLUMNS = [
   "order",
   "sku",
@@ -101,9 +104,10 @@ type Adding =
 
 export default function ProfileTab({ index }: { index: Index }) {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
-  const [activeId, setActiveId] = useState<string | null>(() => localStorage.getItem(ACTIVE_KEY));
+  const [activeId, setActiveId] = useState<string | null>(activeProfileId);
+  const [picking, setPicking] = useState(() => !chosenThisVisit());
   const [sales, setSales] = useState<{ id: string; sales: Sales } | null>(null);
-  const [state, setState] = useState<{ key: string; state: ProfileState } | null>(null);
+  const [state, setState] = useState<{ key: string; id: string; state: ProfileState } | null>(null);
   const [replayError, setReplayError] = useState<{ key: string; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
@@ -160,7 +164,7 @@ export default function ProfileTab({ index }: { index: Index }) {
       ])
     : "";
   const current = state?.key === replayKey ? state.state : null;
-  const shown = current ?? state?.state ?? null;
+  const shown = current ?? (state?.id === profile?.id ? state?.state : null) ?? null;
   const replayFailed = replayError?.key === replayKey ? replayError.message : null;
 
   useEffect(() => {
@@ -178,7 +182,7 @@ export default function ProfileTab({ index }: { index: Index }) {
           });
         })
         .then(
-          (found) => active && setState({ key, state: found }),
+          (found) => active && setState({ key, id: profile.id, state: found }),
           (e: Error) => active && setReplayError({ key, message: e.message }),
         );
     }, 400);
@@ -206,10 +210,14 @@ export default function ProfileTab({ index }: { index: Index }) {
   }, []);
 
   const choose = (id: string) => {
-    localStorage.setItem(ACTIVE_KEY, id);
+    chooseProfile(id);
     setActiveId(id);
-    setSales(null);
+    setPicking(false);
+    if (sales?.id !== id) setSales(null);
     setAdding({ step: "idle" });
+    setResync(null);
+    setPlacing({});
+    window.scrollTo({ top: 0 });
   };
 
   async function importZip(file: File) {
@@ -225,8 +233,9 @@ export default function ProfileTab({ index }: { index: Index }) {
         ...(list ?? []).filter((p) => p.id !== found.profile.id),
       ]);
       setSales({ id: found.profile.id, sales: found.sales });
-      localStorage.setItem(ACTIVE_KEY, found.profile.id);
+      chooseProfile(found.profile.id);
       setActiveId(found.profile.id);
+      setPicking(false);
     } catch (e) {
       setError(`Could not import ${file.name}: ${(e as Error).message}`);
     }
@@ -255,6 +264,7 @@ export default function ProfileTab({ index }: { index: Index }) {
     setProfiles((list) => (list ?? []).filter((p) => p.id !== profile.id));
     setState(null);
     setSales(null);
+    setPicking(true);
   }
 
   async function readSales(file: File) {
@@ -466,6 +476,40 @@ export default function ProfileTab({ index }: { index: Index }) {
       </main>
     );
 
+  if (profiles.length > 1 && picking)
+    return (
+      <main className="main">
+        {hidden}
+        <section className="card home-picker" aria-labelledby="pick-title">
+          <div>
+            <h1 id="pick-title" style={{ margin: 0, fontSize: 21 }}>
+              Which warehouse are you working on?
+            </h1>
+            <p className="sub" style={{ margin: "4px 0 0" }}>
+              {profiles.length} warehouses are saved in this browser. Each keeps its own sales,
+              moves and settings.
+            </p>
+          </div>
+          <WarehousePicker
+            profiles={profiles}
+            activeId={activeId}
+            onOpen={choose}
+            onAdd={() => (window.location.hash = "#/run")}
+          />
+          <div className="profile-buttons">
+            <button type="button" className="btn" onClick={() => importInput.current?.click()}>
+              Import a saved profile (.zip)
+            </button>
+          </div>
+        </section>
+        {error && (
+          <div className="error" role="alert">
+            {error}
+          </div>
+        )}
+      </main>
+    );
+
   const tonight = shown?.tonight ?? null;
   const night = lastDay(profile);
   const totals = shown?.totals;
@@ -559,17 +603,9 @@ export default function ProfileTab({ index }: { index: Index }) {
               }}
             />
             {profiles.length > 1 && (
-              <select
-                aria-label="Saved warehouses"
-                value={profile.id}
-                onChange={(e) => choose(e.target.value)}
-              >
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+              <span className="chip">
+                {profiles.findIndex((p) => p.id === profile.id) + 1} of {profiles.length} warehouses
+              </span>
             )}
           </div>
           <p className="sub" style={{ margin: "4px 0 0" }}>
@@ -598,8 +634,13 @@ export default function ProfileTab({ index }: { index: Index }) {
           <button type="button" className="btn" onClick={() => importInput.current?.click()}>
             Import
           </button>
+          {profiles.length > 1 && (
+            <button type="button" className="btn" onClick={() => setPicking(true)}>
+              Switch warehouse
+            </button>
+          )}
           <a className="btn" href="#/run">
-            New from the Run page
+            Add another warehouse
           </a>
           <button type="button" className="btn btn-danger" onClick={() => void remove()}>
             Delete
