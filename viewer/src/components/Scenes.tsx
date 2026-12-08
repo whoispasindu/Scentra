@@ -384,6 +384,15 @@ function Thumb({ children }: { children: React.ReactNode }) {
 }
 
 const THUMBS: Record<TabId, React.ReactNode> = {
+  warehouse: (
+    <Thumb>
+      <path d="M20 40l60-26 60 26v38H20z" fill="#ffffff" stroke="#e1e0da" />
+      <rect x="40" y="50" width="12" height="28" rx="2" fill="#b9b8b2" />
+      <rect x="58" y="50" width="12" height="28" rx="2" fill={HOT} className="thumb-pulse" />
+      <rect x="90" y="50" width="12" height="28" rx="2" fill="#b9b8b2" />
+      <rect x="108" y="50" width="12" height="28" rx="2" fill="#b9b8b2" />
+    </Thumb>
+  ),
   run: (
     <Thumb>
       <rect x="12" y="14" width="56" height="9" rx="3" fill="#ffffff" stroke="#e1e0da" />

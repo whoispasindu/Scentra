@@ -99,6 +99,64 @@ export interface RunResult {
   orders_tested: number;
 }
 
+export interface ProfileSalesResult {
+  report: CheckReport;
+  days: string[];
+  csv: string;
+}
+
+export interface ProfileMove {
+  order: number;
+  sku: string;
+  product: string;
+  trail: number;
+  from_location: string;
+  to_location: string;
+  partner_sku: string;
+  partner_product: string;
+  moves: number;
+  status: "open" | "done" | "skipped";
+}
+
+export interface ProfileState {
+  days: number;
+  first_day: string | null;
+  last_day: string | null;
+  lines: number;
+  orders: number;
+  products: number;
+  placed: number;
+  fixed: number;
+  slots: number;
+  assumed_start: boolean;
+  tonight: { night: string; moves: ProfileMove[] } | null;
+  nights: { night: string; suggested: number; done: number; skipped: number; extra: number }[];
+  unplaced: { sku: string; product: string; picks: number; trail: number; suggested: string }[];
+  unplaced_count: number;
+  walk: { date: string; orders: number; actual: number | null; unchanged: number | null }[];
+  totals: {
+    done_moves: number;
+    manual_moves: number;
+    walk_actual: number | null;
+    walk_unchanged: number | null;
+    saved_pct: number;
+    walk_hours_saved: number;
+    move_hours: number;
+    net_hours: number;
+  };
+  warnings: string[];
+  layout_csv: string;
+}
+
+export interface ProfileReplay {
+  warehouse: RectangleSpec | FloorPlanSpec;
+  params: RunSettings["params"];
+  minutes_per_move: number;
+  locations: string | null;
+  uploads: { text: string; days: string[] }[];
+  events: unknown[];
+}
+
 export interface ScenarioRun {
   id: string;
   passed: boolean | null;
@@ -120,7 +178,9 @@ export type Request =
       text: string;
       warehouse: RectangleSpec | FloorPlanSpec;
     }
-  | { id: number; type: "scenario"; scenario: string; seeds: number[]; dataBase: string };
+  | { id: number; type: "scenario"; scenario: string; seeds: number[]; dataBase: string }
+  | { id: number; type: "profile-sales"; mapping: Mapping; dayfirst: boolean }
+  | { id: number; type: "profile-state"; settings: ProfileReplay };
 
 export type Reply =
   | { id: number; type: "done"; payload: unknown }

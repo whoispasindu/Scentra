@@ -28,7 +28,7 @@ The nature lens is ant stigmergy: deposit, evaporation, threshold response and a
 
 ```
 scentra/        python package: config, data, layout, floorplan, locations, routing, pheromone, planner,
-                policies, twin, kpi, scenarios, tuning, export, cli, api
+                policies, twin, profile, kpi, scenarios, tuning, export, cli, api
 experiments/    scenarios.yaml
 tests/          unit tests and the golden test
 viewer/         React + Vite + TypeScript + three.js (@react-three/fiber)

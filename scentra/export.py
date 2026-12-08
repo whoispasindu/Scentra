@@ -41,6 +41,7 @@ ENGINE_MODULES = (
     "tuning",
     "scenarios",
     "gapcheck",
+    "profile",
     "browser",
 )
 SCENARIO_DATA = ("workload.npz", "workload_validation.npz")

@@ -12,6 +12,7 @@ import { isPeak, longDate } from "./lib/format";
 import { href, useRoute, type PageId, type TabId } from "./route";
 import HomePage from "./tabs/HomePage";
 import MovePlanTab from "./tabs/MovePlanTab";
+import ProfileTab from "./tabs/ProfileTab";
 import RunTab from "./tabs/RunTab";
 import TestsTab from "./tabs/TestsTab";
 import TopDownTab from "./tabs/TopDownTab";
@@ -99,7 +100,9 @@ export default function App() {
               {isPeak(day) && <span className="chip chip-warn">Peak</span>}
             </>
           )}
-          {route.tab === "run" && <span className="chip chip-good">Stays in your browser</span>}
+          {(route.tab === "run" || route.tab === "warehouse") && (
+            <span className="chip chip-good">Stays in your browser</span>
+          )}
           <button
             type="button"
             className="tips-btn"
@@ -118,12 +121,15 @@ export default function App() {
           <div className="error">Could not load the precomputed results: {error}</div>
         </main>
       )}
-      {index && route.tab !== "run" && route.tab !== "home" && <TourBar tab={route.tab} go={go} />}
+      {index && route.tab !== "run" && route.tab !== "home" && route.tab !== "warehouse" && (
+        <TourBar tab={route.tab} go={go} />
+      )}
       {!index && !error && <main className="main muted">Loading…</main>}
       {index && (
         <>
           {route.tab === "home" && <HomePage index={index} go={go} />}
           {route.tab === "run" && <RunTab index={index} />}
+          {route.tab === "warehouse" && <ProfileTab index={index} />}
           {route.tab === "3d" && day && (
             <Suspense fallback={<main className="main muted">Loading the 3D view…</main>}>
               <ThreeDTab

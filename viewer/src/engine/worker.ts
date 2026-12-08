@@ -11,6 +11,8 @@ interface PyModule {
   inspect_file: (path: string, name: string) => string;
   check: (path: string, name: string, mapping: string, dayfirst: boolean) => string;
   check_locations: (text: string, warehouse: string) => string;
+  profile_sales: (path: string, name: string, mapping: string, dayfirst: boolean) => string;
+  profile_state: (settings: string) => string;
   run: (
     path: string,
     name: string,
@@ -62,6 +64,8 @@ async function handle(request: Request): Promise<unknown> {
   if (request.type === "init") return init(request.bundleUrl);
   if (!pyodide || !engine) throw new Error("engine not loaded");
   if (request.type === "scenario") return scenario(pyodide, engine, request);
+  if (request.type === "profile-state")
+    return JSON.parse(engine.profile_state(JSON.stringify(request.settings)));
   if (request.type === "locations")
     return JSON.parse(engine.check_locations(request.text, JSON.stringify(request.warehouse)));
   if (request.type === "inspect") {
@@ -78,6 +82,8 @@ async function handle(request: Request): Promise<unknown> {
   }
   if (!file) throw new Error("no file loaded");
   const mapping = JSON.stringify(request.mapping);
+  if (request.type === "profile-sales")
+    return JSON.parse(engine.profile_sales(file.path, file.name, mapping, request.dayfirst));
   if (request.type === "check") {
     return JSON.parse(engine.check(file.path, file.name, mapping, request.dayfirst));
   }

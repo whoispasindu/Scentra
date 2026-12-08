@@ -10,7 +10,9 @@ type Body =
   | Omit<Extract<Request, { type: "check" }>, "id">
   | Omit<Extract<Request, { type: "run" }>, "id">
   | Omit<Extract<Request, { type: "locations" }>, "id">
-  | Omit<Extract<Request, { type: "scenario" }>, "id">;
+  | Omit<Extract<Request, { type: "scenario" }>, "id">
+  | Omit<Extract<Request, { type: "profile-sales" }>, "id">
+  | Omit<Extract<Request, { type: "profile-state" }>, "id">;
 
 class EngineClient {
   private worker: Worker | null = null;

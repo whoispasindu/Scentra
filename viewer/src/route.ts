@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 export const TABS = [
   { id: "run", label: "Run" },
+  { id: "warehouse", label: "My warehouse" },
   { id: "3d", label: "3D" },
   { id: "top-down", label: "Top-down" },
   { id: "move-plan", label: "Move plan" },

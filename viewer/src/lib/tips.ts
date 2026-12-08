@@ -26,8 +26,8 @@ export const TIPS: Record<PageId, Tip[]> = {
     },
     {
       target: "nav",
-      title: "Six views",
-      text: "Each view shows one part of the story. Home brings you back here.",
+      title: "The views",
+      text: "Each view shows one part of the story; My warehouse keeps your own warehouse day to day. Home brings you back here.",
     },
   ],
   run: [
@@ -65,6 +65,38 @@ export const TIPS: Record<PageId, Tip[]> = {
       target: "run-action",
       title: "Run",
       text: "Press Run. Results appear on the right, followed by what to look at next.",
+    },
+    {
+      target: "run-save",
+      title: "Use it every day",
+      text: "After a run, save the warehouse, its settings and these sales. Then add each day's sales on My warehouse.",
+    },
+  ],
+  warehouse: [
+    {
+      target: "profile-head",
+      title: "Your saved warehouse",
+      text: "Saved in this browser only. Export a copy after each upload; import it on another computer.",
+    },
+    {
+      target: "profile-sales",
+      title: "1 · Add the day's sales",
+      text: "Upload the day's order lines after picking. Days already saved are flagged before anything is replaced.",
+    },
+    {
+      target: "profile-tonight",
+      title: "2 · Tonight's moves",
+      text: "Do them in order and mark each one done or skipped. Only moves marked done change the saved layout.",
+    },
+    {
+      target: "profile-changes",
+      title: "3 · Changes by hand",
+      text: "Record moves made outside the plan, or upload a fresh locations file after a stock count.",
+    },
+    {
+      target: "profile-progress",
+      title: "Since you started",
+      text: "Your saved orders walked with and without the moves marked done. Modelled, not measured.",
     },
   ],
   "3d": [

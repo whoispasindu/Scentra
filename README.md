@@ -15,6 +15,7 @@ The site opens on a short animated explainer of how Scentra works, with the head
 | Tab | What it shows |
 | --- | --- |
 | 1 Run | Describe your warehouse (a scale plan updates as you type), load your own order file (CSV, TSV, XLSX or .gz) or the sample, match the columns, check the data, and run static vs quarterly vs Scentra. Download tonight's move list as CSV or JSON. |
+| My warehouse | Your own warehouse, saved in this browser: add each day's sales, get tonight's moves, mark each one done or skipped, record changes made by hand, and export or import the whole profile as one zip (see below). |
 | 2 3D | Two warehouses, static beside Scentra, coloured by trail strength. Press play to watch the year (see below). Orbit, zoom, hover a slot, or press ⤢ for full screen. |
 | 3 Top-down | One real order from the chosen day, routed on both layouts. |
 | 4 Move plan | Tonight's swaps with arrows on the map, the checks they pass, and a demo approve and scan workflow. |
@@ -62,6 +63,20 @@ With a locations file:
 - products marked fixed never move under any policy, and no other product is ever put in their slots. The planner skips them, so tonight's move list never includes them;
 - products in your orders but not in the file start in free slots chosen at random (seeded); listed products that never appear in the orders keep their slots, which count as taken;
 - tonight's move list uses your real locations.
+
+### My warehouse: use it every day
+
+The Run page compares layouts once. **My warehouse** keeps a warehouse going day after day:
+
+1. Set up the Run page (warehouse, order file, ideally where products are now) and run it. Under the results, **Save as my warehouse** saves the warehouse, its settings, the locations file and those sales in this browser.
+2. Each day, **Add the day's sales**. Files with the same column names as last time are read straight away; otherwise you match the columns once. Days that are already saved are flagged, and you choose to replace them or keep them. Only order, product code, date and product name are kept.
+3. **Tonight's moves** lists the night's swaps with your location names. Mark each one **Done** or **Skipped**. Only moves marked done change the saved layout; moves left open are treated as not done.
+4. **Record changes made by hand**: a product moved outside the plan (it swaps places with whatever was in the slot), or a fresh "where products are now" file after a stock count, which replaces the saved layout from that day. Products that sell but have no slot yet are listed with a suggested free slot, as good as their demand.
+5. **Export profile** saves one zip: `profile.json` (everything needed to import it again, here or on another computer), one CSV per sales upload, the starting locations file, `changes.csv` (every move done or skipped and every change by hand), `current_layout.csv` and `tonight_moves.csv`.
+
+A profile stores only these inputs. The layout, the trails and every night's plan are rebuilt from them each time, with the same engine as the Run page (`scentra/profile.py`), so the same profile always gives the same plan. **Since you started** walks your saved orders on the layout as it really was each day, and on the same layout without the moves marked done: walking saved and net labour hours are modelled with the route model, not measured. Without a locations file, the products of the first upload are assumed to sit in an ABC layout, and the page says so.
+
+Everything stays in this browser (IndexedDB) until you export it. Clearing the browser's site data deletes it, so export a copy after each upload. A year of sales for about 4,000 products takes about 12 MB in the browser and 2 MB as a zip, and a replay takes a few seconds.
 
 ### Warehouses of any shape
 
@@ -155,7 +170,7 @@ The golden test (`pytest -m golden`) needs the dataset and checks the Round 1 re
 ## Repository layout
 
 ```
-scentra/       Python engine: layout, floorplan, routing, pheromone, planner, policies, twin, scenarios, tuning
+scentra/       Python engine: layout, floorplan, locations, routing, pheromone, planner, policies, twin, profile, scenarios, tuning
 experiments/   scenarios.yaml: every scenario and the tuned planner settings
 tests/         unit tests and the golden test
 viewer/        web app: React, Vite, TypeScript, three.js, Pyodide

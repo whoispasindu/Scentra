@@ -22,6 +22,7 @@ import { label, slotCount } from "../lib/layout";
 import { href } from "../route";
 import { NEXT_STEPS } from "../lib/tour";
 import { AnimatedNumber, More } from "../components/Motion";
+import SaveProfile from "../components/SaveProfile";
 
 const FIELDS: { key: keyof Mapping; label: string; required: boolean }[] = [
   { key: "order_id", label: "Order id", required: true },
@@ -1404,6 +1405,18 @@ export default function RunTab({ index }: { index: Index }) {
           {result && file ? (
             <>
               <Results result={result} fileName={file.name} />
+              {mapping && (
+                <SaveProfile
+                  fileName={file.name}
+                  mapping={mapping}
+                  dayfirst={dayfirst}
+                  warehouse={engineWarehouse}
+                  params={settings.params}
+                  minutesPerMove={settings.minutes_per_move}
+                  locations={locations}
+                  disabled={busy}
+                />
+              )}
               <NextSteps />
             </>
           ) : (
