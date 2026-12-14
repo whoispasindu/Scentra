@@ -14,8 +14,6 @@ import { int, monthName, shortDate } from "../lib/format";
 import { useInView } from "../lib/motion";
 import { TOUR } from "../lib/tour";
 import { href, type TabId } from "../route";
-import WarehousePicker from "../components/WarehousePicker";
-import { activeProfileId, chooseProfile, listProfiles, type Profile } from "../lib/profiles";
 
 const STEPS: { phase: Phase; title: string; text: string }[] = [
   {
@@ -261,10 +259,8 @@ export default function HomePage({ index, go }: { index: Index; go: (tab: TabId)
   const [phase, setPhase] = useState<Phase>("day");
   const [paused, setPaused] = useState(false);
   const [scenarios, setScenarios] = useState<Scenarios | null>(null);
-  const [saved, setSaved] = useState<Profile[]>([]);
   useEffect(() => {
     loadScenarios().then(setScenarios, () => setScenarios(null));
-    listProfiles().then(setSaved, () => setSaved([]));
   }, []);
   const onPhase = useCallback((p: Phase) => setPhase(p), []);
   const link = (tab: TabId) => ({
@@ -278,30 +274,6 @@ export default function HomePage({ index, go }: { index: Index; go: (tab: TabId)
   const p = index.params;
   return (
     <main className="main home">
-      {saved.length > 0 && (
-        <section className="card home-picker" aria-labelledby="home-pick">
-          <div>
-            <h2 id="home-pick">Your warehouses</h2>
-            <p className="sub" style={{ margin: "4px 0 0" }}>
-              Pick the warehouse to work on today: add its sales and get tonight's moves.
-            </p>
-          </div>
-          <WarehousePicker
-            profiles={saved}
-            activeId={activeProfileId()}
-            base={index.warehouse}
-            onOpen={(id) => {
-              chooseProfile(id);
-              go("warehouse");
-              window.scrollTo({ top: 0 });
-            }}
-            onAdd={() => {
-              go("run");
-              window.scrollTo({ top: 0 });
-            }}
-          />
-        </section>
-      )}
       <section className="hero">
         <div className="hero-copy">
           <span className="eyebrow">Self-healing warehouse slotting</span>

@@ -4294,3 +4294,31 @@ a.btn {
 .home-picker h2 {
   margin: 0;
 }
+
+.start-title {
+  margin: 0;
+  font-size: 21px;
+}
+
+.start-about {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink2);
+}
+
+.start-about a {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.profile-backup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 6px;
+}
+
+.profile-backup-row .profile-backup {
+  margin: 0;
+}

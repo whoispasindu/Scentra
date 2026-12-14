@@ -1,5 +1,7 @@
 import type { PageId } from "../route";
 
+export type TipPage = PageId | "start";
+
 export interface Tip {
   target: string;
   title: string;
@@ -12,22 +14,37 @@ const NEXT: Tip = {
   text: "When you are done here, this takes you to the next view.",
 };
 
-export const TIPS: Record<PageId, Tip[]> = {
-  home: [
+const INTRO: Tip[] = [
+  {
+    target: "demo",
+    title: "The idea in 20 seconds",
+    text: "Picks make products glow, glows fade at night, and a few busy products move closer to dispatch.",
+  },
+  {
+    target: "hero-run",
+    title: "Start here",
+    text: "Opens the Run page. Nothing runs until you press Run there.",
+  },
+  {
+    target: "nav",
+    title: "The views",
+    text: "Each view shows one part of the story; My warehouse keeps your own warehouse day to day. Home brings you back here.",
+  },
+];
+
+export const TIPS: Record<TipPage, Tip[]> = {
+  home: INTRO,
+  about: INTRO,
+  start: [
     {
-      target: "demo",
-      title: "The idea in 20 seconds",
-      text: "Picks make products glow, glows fade at night, and a few busy products move closer to dispatch.",
+      target: "start-pick",
+      title: "Your warehouses",
+      text: "Open the one you are working on today. The last one you opened is marked.",
     },
     {
-      target: "hero-run",
-      title: "Start here",
-      text: "Opens the Run page. Nothing runs until you press Run there.",
-    },
-    {
-      target: "nav",
-      title: "The views",
-      text: "Each view shows one part of the story; My warehouse keeps your own warehouse day to day. Home brings you back here.",
+      target: "start-about",
+      title: "The introduction",
+      text: "What Scentra does and how it works is always here.",
     },
   ],
   run: [
@@ -76,7 +93,12 @@ export const TIPS: Record<PageId, Tip[]> = {
     {
       target: "profile-head",
       title: "Your saved warehouse",
-      text: "Saved in this browser only. Export a copy after each upload; import it on another computer. With several warehouses, Switch warehouse changes which one you work on.",
+      text: "Saved in this browser only. Export a copy to use it on another computer. With several warehouses, Switch warehouse changes which one you work on.",
+    },
+    {
+      target: "profile-backup",
+      title: "Automatic backups",
+      text: "In Chrome or Edge, choose a folder once and a copy is written there after every change. If this browser's data is cleared, import the newest file.",
     },
     {
       target: "profile-sales",
@@ -212,7 +234,7 @@ export const TIPS: Record<PageId, Tip[]> = {
 
 const KEY = "scentra.tips.seen";
 
-export function seenTips(page: PageId): boolean {
+export function seenTips(page: TipPage): boolean {
   try {
     return (JSON.parse(localStorage.getItem(KEY) ?? "[]") as string[]).includes(page);
   } catch {
@@ -220,7 +242,7 @@ export function seenTips(page: PageId): boolean {
   }
 }
 
-export function markTipsSeen(page: PageId) {
+export function markTipsSeen(page: TipPage) {
   try {
     const seen = new Set(JSON.parse(localStorage.getItem(KEY) ?? "[]") as string[]);
     seen.add(page);

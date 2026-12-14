@@ -11,7 +11,7 @@ export const TABS = [
 ] as const;
 
 export type TabId = (typeof TABS)[number]["id"];
-export type PageId = "home" | TabId;
+export type PageId = "home" | "about" | TabId;
 
 export interface Route {
   tab: PageId;
@@ -20,13 +20,14 @@ export interface Route {
 
 export function parseHash(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#\/?/, "").split("?");
-  const tab: PageId = TABS.find((t) => t.id === path)?.id ?? "home";
+  const tab: PageId = path === "about" ? "about" : (TABS.find((t) => t.id === path)?.id ?? "home");
   const day = new URLSearchParams(query).get("day");
   return { tab, day: day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null };
 }
 
 export function href(route: Route): string {
   if (route.tab === "home") return "#/";
+  if (route.tab === "about") return "#/about";
   return `#/${route.tab}${route.day ? `?day=${route.day}` : ""}`;
 }
 

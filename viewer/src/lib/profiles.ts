@@ -1,4 +1,4 @@
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zip, zipSync } from "fflate";
 import type { Mapping } from "../engine/messages";
 import type { FloorPlanSpec, RectangleSpec } from "./floorplan";
 import { toCsv } from "./naming";
@@ -204,11 +204,12 @@ current_layout.csv  where every product is now, as Scentra understands it
 tonight_moves.csv   the move list for the coming night
 `;
 
-export function packProfile(
-  profile: Profile,
-  sales: Sales,
-  extras: { layout_csv?: string; moves_csv?: string } = {},
-): Uint8Array {
+interface Extras {
+  layout_csv?: string;
+  moves_csv?: string;
+}
+
+function profileFiles(profile: Profile, sales: Sales, extras: Extras): Record<string, Uint8Array> {
   const files: Record<string, Uint8Array> = {
     "profile.json": strToU8(JSON.stringify(profile, null, 1)),
     "README.txt": strToU8(README),
@@ -218,7 +219,23 @@ export function packProfile(
   if (profile.locations) files["locations.csv"] = strToU8(profile.locations.text);
   if (extras.layout_csv) files["current_layout.csv"] = strToU8(extras.layout_csv);
   if (extras.moves_csv) files["tonight_moves.csv"] = strToU8(extras.moves_csv);
-  return zipSync(files, { level: 6 });
+  return files;
+}
+
+export function packProfile(profile: Profile, sales: Sales, extras: Extras = {}): Uint8Array {
+  return zipSync(profileFiles(profile, sales, extras), { level: 6 });
+}
+
+export function packInBackground(
+  profile: Profile,
+  sales: Sales,
+  extras: Extras = {},
+): Promise<Uint8Array> {
+  return new Promise((resolve, reject) =>
+    zip(profileFiles(profile, sales, extras), { level: 6 }, (error, bytes) =>
+      error ? reject(error) : resolve(bytes),
+    ),
+  );
 }
 
 export function unpackProfile(bytes: Uint8Array): { profile: Profile; sales: Sales } {
@@ -246,15 +263,17 @@ export function unpackProfile(bytes: Uint8Array): { profile: Profile; sales: Sal
 const DB_NAME = "scentra";
 const PROFILES = "profiles";
 const SALES = "sales";
+const SETTINGS = "settings";
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
+    const request = indexedDB.open(DB_NAME, 2);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(PROFILES))
         db.createObjectStore(PROFILES, { keyPath: "id" });
       if (!db.objectStoreNames.contains(SALES)) db.createObjectStore(SALES);
+      if (!db.objectStoreNames.contains(SETTINGS)) db.createObjectStore(SETTINGS);
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("could not open browser storage"));
@@ -312,6 +331,18 @@ export async function deleteProfile(profile: Profile) {
   await transact([PROFILES, SALES], "readwrite", (tx) => {
     tx.objectStore(PROFILES).delete(profile.id);
     for (const upload of profile.uploads) tx.objectStore(SALES).delete(upload.id);
+  });
+}
+
+export async function loadSetting<T>(key: string): Promise<T | undefined> {
+  return transact<T>([SETTINGS], "readonly", (tx) => tx.objectStore(SETTINGS).get(key));
+}
+
+export async function saveSetting(key: string, value: unknown) {
+  await transact([SETTINGS], "readwrite", (tx) => {
+    const store = tx.objectStore(SETTINGS);
+    if (value === undefined) store.delete(key);
+    else store.put(value, key);
   });
 }
 

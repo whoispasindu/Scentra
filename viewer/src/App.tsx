@@ -9,11 +9,13 @@ import Timeline from "./components/Timeline";
 import TourBar from "./components/TourBar";
 import { loadDay, loadIndex, loadOrders, type Index } from "./data";
 import { isPeak, longDate } from "./lib/format";
+import { listProfiles, type Profile } from "./lib/profiles";
 import { href, useRoute, type PageId, type TabId } from "./route";
 import HomePage from "./tabs/HomePage";
 import MovePlanTab from "./tabs/MovePlanTab";
 import ProfileTab from "./tabs/ProfileTab";
 import RunTab from "./tabs/RunTab";
+import StartPage from "./tabs/StartPage";
 import TestsTab from "./tabs/TestsTab";
 import TopDownTab from "./tabs/TopDownTab";
 import WhatIfTab from "./tabs/WhatIfTab";
@@ -27,10 +29,26 @@ export default function App() {
   const [route, navigate] = useRoute();
   const [index, setIndex] = useState<Index | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Profile[] | null>(null);
 
   useEffect(() => {
     loadIndex().then(setIndex, (e: Error) => setError(e.message));
   }, []);
+
+  const atHome = route.tab === "home";
+  useEffect(() => {
+    if (!atHome) return;
+    let active = true;
+    listProfiles().then(
+      (found) => active && setSaved(found),
+      () => active && setSaved([]),
+    );
+    return () => {
+      active = false;
+    };
+  }, [atHome]);
+  const returning = atHome && !!saved?.length;
+  const introducing = route.tab === "about" || (atHome && saved?.length === 0);
 
   const dates = useMemo(() => index?.dates ?? [], [index]);
   const wanted = route.day ?? DEFAULT_DAY;
@@ -69,7 +87,7 @@ export default function App() {
 
   const goPage = useCallback(
     (tab: PageId) => {
-      navigate({ tab, day: tab === "home" ? null : route.day });
+      navigate({ tab, day: tab === "home" || tab === "about" ? null : route.day });
       window.scrollTo({ top: 0 });
     },
     [navigate, route.day],
@@ -89,7 +107,7 @@ export default function App() {
         >
           <Brand />
         </a>
-        <Nav current={route.tab} day={route.day} onGo={goPage} />
+        <Nav current={route.tab === "about" ? "home" : route.tab} day={route.day} onGo={goPage} />
         <div className="header-context">
           {isDayTab && day && (
             <>
@@ -114,20 +132,24 @@ export default function App() {
           </button>
         </div>
       </header>
-      {index && <Tips page={route.tab} />}
+      {index && (!atHome || saved) && <Tips page={returning ? "start" : route.tab} />}
       {route.tab !== "tests" && <RunDock onOpenTests={() => goPage("tests")} />}
       {error && (
         <main className="main">
           <div className="error">Could not load the precomputed results: {error}</div>
         </main>
       )}
-      {index && route.tab !== "run" && route.tab !== "home" && route.tab !== "warehouse" && (
-        <TourBar tab={route.tab} go={go} />
-      )}
+      {index &&
+        route.tab !== "run" &&
+        route.tab !== "home" &&
+        route.tab !== "about" &&
+        route.tab !== "warehouse" && <TourBar tab={route.tab} go={go} />}
       {!index && !error && <main className="main muted">Loading…</main>}
       {index && (
         <>
-          {route.tab === "home" && <HomePage index={index} go={go} />}
+          {atHome && !saved && <main className="main muted">Loading…</main>}
+          {returning && <StartPage index={index} saved={saved} go={goPage} />}
+          {introducing && <HomePage index={index} go={go} />}
           {route.tab === "run" && <RunTab index={index} />}
           {route.tab === "warehouse" && <ProfileTab index={index} />}
           {route.tab === "3d" && day && (

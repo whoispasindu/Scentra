@@ -15,6 +15,8 @@ import type { FloorPlanSpec } from "../lib/floorplan";
 import { int, longDate, shortDate } from "../lib/format";
 import { label, slotCount } from "../lib/layout";
 import { generateLabels, toCsv } from "../lib/naming";
+import BackupStatus from "../components/BackupStatus";
+import { useBackup } from "../useBackup";
 import WarehousePicker, { warehouseShape } from "../components/WarehousePicker";
 import WarehouseThumb from "../components/WarehouseThumb";
 import {
@@ -32,6 +34,7 @@ import {
   newId,
   now,
   overlap,
+  packInBackground,
   packProfile,
   removeEvent,
   removeUpload,
@@ -79,6 +82,13 @@ function movesCsv(moves: ProfileMove[]): string {
     MOVE_COLUMNS,
     ...moves.map((m) => MOVE_COLUMNS.map((c) => String(m[c as keyof ProfileMove] ?? ""))),
   ]);
+}
+
+function exportExtras(state: ProfileState | null) {
+  return {
+    layout_csv: state?.layout_csv,
+    moves_csv: state?.tonight ? movesCsv(state.tonight.moves) : undefined,
+  };
 }
 
 function describe(event: ProfileEvent): string {
@@ -193,6 +203,13 @@ export default function ProfileTab({ index }: { index: Index }) {
     };
   }, [profile, sales, replayKey]);
 
+  const pack = useCallback(async () => {
+    if (!profile || sales?.id !== profile.id) return null;
+    return packInBackground(profile, sales.sales, exportExtras(current));
+  }, [profile, sales, current]);
+  const settled = !!profile && (!profile.uploads.length || !!current || !!replayFailed);
+  const backup = useBackup(profile, settled && sales?.id === profile?.id, pack);
+
   const names = useMemo(() => (profile ? slotNames(index, profile) : []), [index, profile]);
 
   const update = useCallback(async (next: Profile, added: Sales = {}, drop: string[] = []) => {
@@ -245,10 +262,7 @@ export default function ProfileTab({ index }: { index: Index }) {
   async function exportZip() {
     if (!profile || sales?.id !== profile.id) return;
     const stamped = { ...profile, exported: now() };
-    const bytes = packProfile(stamped, sales.sales, {
-      layout_csv: current?.layout_csv,
-      moves_csv: current?.tonight ? movesCsv(current.tonight.moves) : undefined,
-    });
+    const bytes = packProfile(stamped, sales.sales, exportExtras(current));
     download(exportName(profile), bytes, "application/zip");
     await update(stamped);
   }
@@ -257,7 +271,7 @@ export default function ProfileTab({ index }: { index: Index }) {
     if (!profile) return;
     if (
       !window.confirm(
-        `Delete "${profile.name}" from this browser? Its sales and change log are deleted too and cannot be recovered unless you exported them.`,
+        `Delete "${profile.name}" from this browser? Its sales and change log are deleted too and cannot be recovered unless you have an export or a backup.`,
       )
     )
       return;
@@ -467,6 +481,10 @@ export default function ProfileTab({ index }: { index: Index }) {
             >
               Import a saved profile (.zip)
             </button>
+            <p className="muted" style={{ margin: 0 }}>
+              Used Scentra here before and your warehouses are gone? Import the newest file for each
+              one from your backup folder.
+            </p>
           </div>
         </section>
         {error && (
@@ -617,12 +635,7 @@ export default function ProfileTab({ index }: { index: Index }) {
             {shown && ` · ${int(shown.products)} products · ${int(shown.slots)} slots`}
             {shown && shown.fixed > 0 && ` · ${int(shown.fixed)} fixed`}
           </p>
-          <p className={`profile-backup${exportedStale ? " is-stale" : ""}`}>
-            {profile.exported
-              ? `Last exported ${longDate(profile.exported.slice(0, 10))}.`
-              : "Never exported."}{" "}
-            {exportedStale && "Saved in this browser only: export a copy after each upload."}
-          </p>
+          <BackupStatus backup={backup} exported={profile.exported} exportedStale={exportedStale} />
         </div>
         <div className="profile-actions">
           <button

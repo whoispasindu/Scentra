@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { markTipsSeen, seenTips, SHOW_TIPS, TIPS } from "../lib/tips";
-import type { PageId } from "../route";
+import { markTipsSeen, seenTips, SHOW_TIPS, TIPS, type TipPage } from "../lib/tips";
 
 interface Box {
   top: number;
@@ -51,9 +50,9 @@ function boxOf(element: HTMLElement): Box {
   };
 }
 
-export default function Tips({ page }: { page: PageId }) {
+export default function Tips({ page }: { page: TipPage }) {
   const tips = TIPS[page];
-  const [step, setStep] = useState<{ page: PageId; index: number } | null>(null);
+  const [step, setStep] = useState<{ page: TipPage; index: number } | null>(null);
   const [box, setBox] = useState<Box | null>(null);
   const index = step && step.page === page ? step.index : null;
 
