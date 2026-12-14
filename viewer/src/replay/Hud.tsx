@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { int } from "../lib/format";
+import { counted, int, walkingChange } from "../lib/format";
 import { label } from "../lib/layout";
 import type { Engine, Focus, Layout } from "./engine";
 import { DETAIL_CHOICES, setPlayback } from "./playback";
@@ -269,8 +269,8 @@ export default function ReplayHud({
             <option value="">Watch one order…</option>
             {orders.map((o, i) => (
               <option key={o.id + i} value={i}>
-                Order {o.id} · {o.items.length} lines ·{" "}
-                {Math.round(100 * (1 - o.trail_m / o.static_m))}% less walking
+                Order {o.id} · {counted(o.items.length, "line")} ·{" "}
+                {walkingChange(o.static_m, o.trail_m)}
               </option>
             ))}
           </select>

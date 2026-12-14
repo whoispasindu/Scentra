@@ -42,3 +42,13 @@ export function monthName(isoMonth: string): string {
 export function isPeak(iso: string): boolean {
   return ["09", "10", "11"].includes(iso.slice(5, 7));
 }
+
+export function counted(count: number, noun: string): string {
+  return `${int(count)} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+export function walkingChange(before: number, after: number): string {
+  const cut = before > 0 ? Math.round(100 * (1 - after / before)) : 0;
+  if (cut === 0) return "same walking";
+  return `${Math.abs(cut)}% ${cut > 0 ? "less" : "more"} walking`;
+}

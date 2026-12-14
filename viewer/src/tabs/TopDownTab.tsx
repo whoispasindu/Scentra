@@ -1,6 +1,7 @@
 import { RampStrip } from "../components/Legend";
 import { AnimatedNumber, More } from "../components/Motion";
 import WarehouseMap, { mapBounds } from "../components/WarehouseMap";
+import { counted } from "../lib/format";
 import type { Index, RouteView, WarehouseMeta } from "../data";
 import { useDay } from "../useDay";
 
@@ -51,7 +52,7 @@ export default function TopDownTab({ index, date }: { index: Index; date: string
   const panels = [
     {
       title: "Static ABC layout",
-      sub: `Order ${order.id} · ${order.lines} lines`,
+      sub: `Order ${order.id} · ${counted(order.lines, "line")}`,
       view: order.static,
       bins: day.static_bins,
       delta: null,
