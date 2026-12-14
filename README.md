@@ -6,7 +6,7 @@ Every pick leaves a "scent" on that product. Scents fade a little every night. A
 
 ## Try it (no install)
 
-Open the hosted link: _added here after deployment_.
+Open **https://whoispasindu.github.io/Scentra/**. Code: https://github.com/whoispasindu/Scentra
 
 Everything runs in your browser. The Run tab loads our Python engine through Pyodide, so your order file never leaves your computer. The first run needs an internet connection to download Pyodide with numpy and pandas (about 25 MB, then cached).
 
@@ -121,7 +121,7 @@ npm run build
 npm run preview
 ```
 
-The build goes to `viewer/dist`. It is a plain static site with relative paths, so any static host works.
+The build goes to `viewer/dist`. It is a plain static site with relative paths, so any static host works. Every push to `main` builds it and publishes it to GitHub Pages (`.github/workflows/pages.yml`).
 
 Viewer checks: `npm test` (vitest) and `npm run lint` (eslint and prettier).
 
